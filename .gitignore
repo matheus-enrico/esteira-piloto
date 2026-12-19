@@ -1,0 +1,17 @@
+target/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# segredos
+.env
+.env.*
+*.pem
+*.key
+
+# Obsidian: preferências da sua máquina
+memoria/.obsidian/
+
+# Maestri: arquivos que o aplicativo gera
+.maestri/

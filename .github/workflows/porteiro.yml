@@ -1,0 +1,179 @@
+name: Porteiro
+
+# Confere todo PR antes do merge. Não usa IA.
+#
+# As regras ficam escritas aqui dentro, e não em scripts do repositório, porque este é o único
+# lugar que os agentes não conseguem mudar: a identidade deles no GitHub não tem a permissão
+# "workflows". Para abrir uma exceção (falso positivo), só você, editando este arquivo.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: porteiro-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  testes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Ver se o PR mexe em código
+        id: pr
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          # PR só de texto não precisa compilar. O job roda mesmo assim, porque um check
+          # obrigatório que não roda deixa o PR parado para sempre.
+          codigo=sim
+          if [ -n "$BASE" ]; then
+            arquivos=$(git diff --name-only "origin/$BASE...HEAD")
+            grep -qvE '^(docs/|memoria/|papeis/|[^/]+\.md$)' <<< "$arquivos" || codigo=nao
+          fi
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.pr.outputs.codigo == 'sim'
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Compilar, testar e medir cobertura
+        if: steps.pr.outputs.codigo == 'sim'
+        # O mvn do GitHub, e não o ./mvnw do repositório, que um agente poderia alterar.
+        run: |
+          mvn -B -ntp verify
+          total=$(find target -path '*-reports/TEST-*.xml' -exec cat {} + | grep -c '<testcase ' || true)
+          echo "$total testes rodaram."
+          if [ "$total" -eq 0 ]; then
+            echo "::error::Nenhum teste rodou. Veja se o pom.xml está pulando os testes."
+            exit 1
+          fi
+
+      - name: Procurar dependências vulneráveis (OSV-Scanner)
+        if: ${{ !cancelled() && steps.pr.outputs.codigo == 'sim' }}
+        env:
+          VERSAO: 2.7.1
+          SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+          # Exceções, separadas por espaço. Ex.: "GHSA-aaaa-bbbb-cccc"
+          EXCECOES: ''
+        run: |
+          # O scanner lê a lista que o Maven resolveu. Lendo só o pom.xml ele não veria quase
+          # nada: no Spring Boot as versões vêm do pom pai.
+          mvn -B -ntp -q org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom -DoutputFormat=json -DoutputName=bom
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o osv-scanner "https://github.com/google/osv-scanner/releases/download/v$VERSAO/osv-scanner_linux_amd64"
+          echo "$SHA256  osv-scanner" | sha256sum -c -
+          chmod +x osv-scanner
+          cp "$GITHUB_WORKSPACE/target/bom.json" .
+
+          # Saída 1 quer dizer "achei vulnerabilidade", e quem decide é a regra abaixo.
+          saida=0
+          ./osv-scanner scan source --lockfile bom.json --all-packages --format json > osv.json || saida=$?
+          if [ "$saida" -gt 1 ]; then
+            echo "::error::O OSV-Scanner falhou (saída $saida)."
+            exit 1
+          fi
+          lidas=$(jq '[.results[]?.packages[]?] | length' osv.json)
+          echo "$lidas dependências conferidas."
+          if [ "$lidas" -eq 0 ]; then
+            echo "::error::O scanner não leu nenhuma dependência."
+            exit 1
+          fi
+
+          # Gravidade 7 ou mais (alta ou crítica), ou sem nota, bloqueia. Abaixo disso, só avisa.
+          jq -r --arg excecoes "$EXCECOES" '
+            .results[].packages[] | .package as $p | .groups[]?
+            | select(any(.ids[], .aliases[]?; IN($excecoes | split(" ")[])) | not)
+            | ((.max_severity // "") | if . == "" then 10 else tonumber end) as $nota
+            | [(if $nota >= 7 then "error" else "warning" end), $p.name, $p.version, .ids[0], (.max_severity // "sem nota")]
+            | @tsv' osv.json | sort -u > achados.tsv
+          while IFS=$'\t' read -r nivel nome versao id nota; do
+            echo "::$nivel::$nome $versao tem a falha $id (gravidade $nota). https://osv.dev/$id"
+          done < achados.tsv
+          ! grep -q '^error' achados.tsv
+
+  seguranca:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      BASE: ${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Descartar arquivos que silenciam os scanners
+        run: find . \( -name .semgrepignore -o -name .gitleaksignore -o -name .gitleaks.toml \) -print -delete
+
+      - name: Procurar senhas e chaves (gitleaks)
+        if: ${{ !cancelled() }}
+        env:
+          VERSAO: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          # Falsos positivos, separados por espaço: o "Fingerprint" que o gitleaks mostra em cada achado.
+          LIBERADOS: ''
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v$VERSAO/gitleaks_${VERSAO}_linux_x64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+          # Olha cada commit do PR: apagar a senha num commit seguinte não a tira do histórico.
+          commits=--all
+          if [ -n "$BASE" ]; then commits="origin/$BASE..HEAD"; fi
+          tr ' ' '\n' <<< "$LIBERADOS" > "$RUNNER_TEMP/liberados"
+          "$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner --ignore-gitleaks-allow \
+            --gitleaks-ignore-path "$RUNNER_TEMP/liberados" --log-opts="$commits" .
+
+      - name: Procurar código perigoso (Semgrep)
+        if: ${{ !cancelled() }}
+        env:
+          IMAGEM: semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
+        # --disable-nosem: comentário "nosemgrep" no código não vale. Exceção entra aqui, com --exclude-rule.
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$IMAGEM" \
+            semgrep scan --error --metrics=off --disable-nosem --no-git-ignore \
+            --config p/java --config p/security-audit --config p/owasp-top-ten .
+
+      - name: Conferir a memória
+        if: ${{ !cancelled() }}
+        env:
+          AUTOR: ${{ github.event.pull_request.user.type }}
+        run: |
+          bash scripts/checar-memoria.sh
+          [ "$AUTOR" = Bot ] || exit 0
+          # Código escrito por agente chega com a nota da tarefa.
+          arquivos=$(git diff --name-only --diff-filter=d "origin/$BASE...HEAD")
+          if grep -q '^src/' <<< "$arquivos" && ! grep -q '^memoria/tarefas/' <<< "$arquivos"; then
+            echo "::error::Este PR muda código e não traz a nota em memoria/tarefas/."
+            exit 1
+          fi
+
+      - name: Avisar sobre mudanças que pedem mais atenção
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: |
+          # Não bloqueia: é um lembrete para você olhar com calma antes de aprovar.
+          arquivos=$(git diff --name-only "origin/$BASE...HEAD")
+          while IFS= read -r arquivo; do
+            echo "::warning file=$arquivo::Este arquivo muda as regras da esteira ou do build. Confira antes de aprovar."
+          done < <(grep -E '^(\.github/|\.mvn/|papeis/|scripts/|mvnw|pom\.xml|AGENTS\.md|CLAUDE\.md|\.semgrepignore|\.gitleaks)' <<< "$arquivos" || true)
+          removidos=$(git diff "origin/$BASE...HEAD" -- src/test | grep -cE '^-.*@(Test|ParameterizedTest)' || true)
+          adicionados=$(git diff "origin/$BASE...HEAD" -- src/test | grep -cE '^\+.*@(Test|ParameterizedTest)' || true)
+          if [ "$removidos" -gt "$adicionados" ]; then
+            echo "::warning::O PR remove mais testes ($removidos) do que adiciona ($adicionados)."
+          fi
