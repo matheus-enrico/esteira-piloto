@@ -5,6 +5,7 @@ name: Porteiro
 # As regras ficam escritas aqui dentro, e não em scripts do repositório, porque este é o único
 # lugar que os agentes não conseguem mudar: a identidade deles no GitHub não tem a permissão
 # "workflows". Para abrir uma exceção (falso positivo), só você, editando este arquivo.
+# Quando o porteiro usa um script do repositório, usa a versão da main, que só muda com a sua aprovação.
 
 on:
   pull_request:
@@ -53,6 +54,15 @@ jobs:
           java-version: '21'
           cache: maven
 
+      - name: Usar as regras de arquitetura da main
+        if: steps.pr.outputs.codigo == 'sim' && github.event.pull_request.user.type == 'Bot'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          # Um agente pode propor mudança nestas regras, mas é julgado pelas que já valem.
+          git ls-tree -r --name-only "origin/$BASE" | { grep '/ArquiteturaTests\.java$' || true; } |
+            xargs -r git checkout "origin/$BASE" --
+
       - name: Compilar, testar e medir cobertura
         if: steps.pr.outputs.codigo == 'sim'
         # O mvn do GitHub, e não o ./mvnw do repositório, que um agente poderia alterar.
@@ -62,6 +72,32 @@ jobs:
           echo "$total testes rodaram."
           if [ "$total" -eq 0 ]; then
             echo "::error::Nenhum teste rodou. Veja se o pom.xml está pulando os testes."
+            exit 1
+          fi
+
+      - name: Comparar a qualidade com a main
+        if: steps.pr.outputs.codigo == 'sim' && github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+          VERSAO: 7.30.0
+          SHA256: 14fbf34dbcb51e895e27c33898cd6d7e9d028b1cc22ae23a5e8b100f7538446e
+          MVN: mvn
+        run: |
+          git reset -q --hard
+          curl -sSfL -o "$RUNNER_TEMP/pmd.zip" "https://github.com/pmd/pmd/releases/download/pmd_releases/$VERSAO/pmd-dist-$VERSAO-bin.zip"
+          echo "$SHA256  $RUNNER_TEMP/pmd.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pmd.zip" -d "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/pmd-bin-$VERSAO/bin:$PATH" BASE_REF="origin/$BASE" REGRAS="$RUNNER_TEMP/regras-pmd.xml"
+          for arquivo in qualidade.sh regras-pmd.xml; do
+            # A cópia do PR só vale no PR que cria o arquivo.
+            git show "origin/$BASE:scripts/$arquivo" > "$RUNNER_TEMP/$arquivo" 2>/dev/null ||
+              cp "scripts/$arquivo" "$RUNNER_TEMP/$arquivo"
+          done
+          saida=0
+          bash "$RUNNER_TEMP/qualidade.sh" > "$RUNNER_TEMP/qualidade.txt" 2>&1 || saida=$?
+          cat "$RUNNER_TEMP/qualidade.txt"
+          if [ $saida -ne 0 ]; then
+            echo "::error::A qualidade piorou em relação à main. A tabela acima diz em quê."
             exit 1
           fi
 
@@ -155,7 +191,9 @@ jobs:
         env:
           AUTOR: ${{ github.event.pull_request.user.type }}
         run: |
-          bash scripts/checar-memoria.sh
+          regra="$RUNNER_TEMP/checar-memoria.sh"
+          git show "origin/${BASE:-main}:scripts/checar-memoria.sh" > "$regra" 2>/dev/null || cp scripts/checar-memoria.sh "$regra"
+          bash "$regra"
           [ "$AUTOR" = Bot ] || exit 0
           # Código escrito por agente chega com a nota da tarefa.
           arquivos=$(git diff --name-only --diff-filter=d "origin/$BASE...HEAD")
