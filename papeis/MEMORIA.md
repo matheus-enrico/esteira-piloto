@@ -1,6 +1,6 @@
 # Etapa MEMÓRIA
 
-Quem faz é o MAESTRO, depois que QA, REVIEW e SEC aprovaram e antes do push.
+Quem faz é o MAESTRO, depois que QA, CLIENTE, REVIEW e SEC aprovaram e antes do push.
 
 1. Crie `memoria/tarefas/<número>-<resumo>.md`, com 5 a 10 linhas: o que foi feito, o que voltou para o DEV e por quê.
 2. Houve uma escolha que vale para as próximas tarefas? `memoria/decisoes/<NNNN>-<resumo>.md`, com decisão, motivo e consequência.

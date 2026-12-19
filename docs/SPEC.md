@@ -5,6 +5,10 @@ Situação: rascunho <!-- mude para "aprovado em AAAA-MM-DD" quando concordar co
 ## 1. Objetivo
 Testar a esteira do começo ao fim com um sistema pequeno: uma API que cadastra e consulta usuários.
 
+Pronto quando (o que dá para ver de fora, com a aplicação rodando, sem olhar código nem teste):
+- [ ] quem usa a API consegue cadastrar um usuário e, com o id recebido, consultar os mesmos dados
+- [ ] quem erra um campo entende, só pela resposta, o que precisa corrigir
+
 ## 2. Fora do escopo
 Login, senha, tela e banco de dados. Os usuários ficam em memória e somem quando a aplicação reinicia.
 
