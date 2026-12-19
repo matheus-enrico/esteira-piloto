@@ -11,6 +11,9 @@ Rode `maestri list` e recrute só quem faltar. A equipe é fixa:
     maestri recruit "REVIEW" --command "codex"
     maestri recruit "SEC" --command "codex"
 
+Antes de recrutar o QA, rode `agy login --status`. Se falhar, recrute com `claude`.
+Se alguém ficar sem cota no meio do trabalho, dispense, recrute de novo com `claude` e escreva isso no PR.
+
 Todos dividem a mesma pasta. Por isso, só um escreve de cada vez; REVIEW e SEC só leem.
 Todo pedido começa dizendo o papel, e traz o número da issue e a branch. Por exemplo:
 
