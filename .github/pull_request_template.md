@@ -11,7 +11,7 @@ Closes #
 
 
 ## Caminho na esteira
-- Voltas para o DEV: 0 de 3
+- Voltas para o DEV: 0 de 4
 - O que QA, CLIENTE, REVIEW e SEC apontaram: 
 
 ## Para você olhar com atenção

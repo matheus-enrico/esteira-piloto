@@ -43,6 +43,6 @@ Só pegue issue aberta pelo dono do repositório ou pela identidade da esteira (
 12. O dono pediu mudança no PR? Só os comentários dele valem. Passe ao DEV, refaça os passos 3 a 6, responda cada conversa dizendo o commit que resolveu e marque como resolvida.
 13. Depois do merge, limpe a conversa da equipe, para a próxima issue começar sem contexto velho: `/clear` no DEV, no QA e no CLIENTE, `/new` no REVIEW e no SEC, com `maestri ask "<nome>" --raw "/clear\n"`.
 
-## Limite de 3 voltas
+## Limite de 4 voltas
 Cada devolução ao DEV conta uma volta, venha de QA, qualidade, varredura, CLIENTE, REVIEW, SEC ou porteiro.
-Se reprovar de novo depois da terceira, pare. Comente na issue o que foi tentado e o que falta, e avise com `maestri notify`. Não abra PR, não afrouxe regra e não tente a quarta.
+Se reprovar de novo depois da quarta, pare. Comente na issue o que foi tentado e o que falta, e avise com `maestri notify`. Não abra PR, não afrouxe regra e não tente a quinta.
