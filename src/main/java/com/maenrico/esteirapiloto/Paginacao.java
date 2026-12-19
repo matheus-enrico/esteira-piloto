@@ -9,6 +9,6 @@ final class Paginacao {
         if (tamanho < 1) {
             throw new IllegalArgumentException("tamanho deve ser maior que zero");
         }
-        return total / tamanho + 1;
+        return Math.ceilDiv(total, tamanho);
     }
 }

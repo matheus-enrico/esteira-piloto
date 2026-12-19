@@ -10,6 +10,8 @@ class PaginacaoTests {
     @Test
     void arredondaParaCima() {
         assertThat(Paginacao.totalDePaginas(10, 3)).isEqualTo(4);
+        assertThat(Paginacao.totalDePaginas(9, 3)).isEqualTo(3);
+        assertThat(Paginacao.totalDePaginas(0, 3)).isZero();
     }
 
     @Test
