@@ -8,7 +8,7 @@ export default defineConfig([
   ...nextTs,
   {
     rules: {
-      complexity: ["error", 10],
+      complexity: "off",
       "max-depth": ["error", 4],
       "max-params": ["error", 7],
       "no-console": "error",

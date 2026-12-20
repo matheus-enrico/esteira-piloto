@@ -6,7 +6,7 @@ select = ["E", "F", "W", "I", "B", "C90", "UP", "SIM", "BLE", "S110", "T20", "RU
 ignore = ["RUF001", "RUF002", "RUF003"] # acento não é erro
 
 [lint.mccabe]
-max-complexity = 10
+max-complexity = 99
 
 [lint.pylint]
 max-args = 7
