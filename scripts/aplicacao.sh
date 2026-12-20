@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Sobe o projeto inteiro da branch atual, para alguém usá-lo de fora (CLIENTE ou o dono).
-# Uso: scripts/aplicacao.sh subir | parar     DESLOCA=1000 soma 1000 às portas de partes.json
-# Cada parte recebe o endereço das outras (URL_API, URL_WEB...) e um banco vazio, se usar algum.
+# Uso: scripts/aplicacao.sh subir | reiniciar | parar     DESLOCA=1000 soma 1000 às portas de partes.json
+# Cada parte recebe o endereço das outras (URL_API, URL_WEB...) e, se usar banco, um vazio. O reiniciar
+# guarda os dados: serve para ver se eles continuam lá depois de a aplicação cair e voltar.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/partes.sh"
 cd "$(git rev-parse --show-toplevel)"
@@ -35,7 +36,7 @@ subir() {
     ! curl -s --noproxy '*' -o /dev/null -m 2 "http://localhost:$porta/" || { echo "A porta $porta já está em uso." >&2; parar; return 1; }
     passo "$pasta: baixar dependências" na_parte "$pasta" "$linguagem" preparar < /dev/null || { parar; return 1; }
     passo "$pasta: montar" na_parte "$pasta" "$linguagem" construir < /dev/null || { parar; return 1; }
-    passo "$pasta: banco de dados" bancos_vazios "app$DESLOCA" "$pasta" < /dev/null || { parar; return 1; }
+    [ -n "${MANTEM:-}" ] || passo "$pasta: banco de dados" bancos_vazios "app$DESLOCA" "$pasta" < /dev/null || { parar; return 1; }
     passo "$pasta: migrações" com_bancos "app$DESLOCA" "$pasta" na_parte "$pasta" "$linguagem" migrar < /dev/null || { parar; return 1; }
     # shellcheck disable=SC2016 # expande no bash de dentro
     { enderecos "app$DESLOCA" "$pasta"; exec setsid bash -c 'source "$1/partes.sh"; na_parte "$2" "$3" subir "$4"; exit' esteira-parte \
@@ -60,5 +61,6 @@ subir() {
 
 case ${1:-} in
   subir | parar) "$1" ;;
-  *) echo "Uso: scripts/aplicacao.sh subir | parar"; exit 1 ;;
+  reiniciar) MANTEM=1 subir ;;
+  *) echo "Uso: scripts/aplicacao.sh subir | reiniciar | parar"; exit 1 ;;
 esac

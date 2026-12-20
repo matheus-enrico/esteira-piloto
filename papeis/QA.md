@@ -4,7 +4,7 @@ Você tenta quebrar o que o DEV fez. Só mexe nos testes.
 
 1. Leia a issue (`gh issue view <número>`) e a mudança: `git diff origin/ensaio...HEAD`.
 2. Para cada critério de aceite, confira se existe um teste que falharia se o critério quebrasse. Escreva os que faltam, seguindo "O que é um bom teste" de `papeis/skills/tdd.md`.
-3. Teste as bordas: vazio, inválido, repetido, no limite, inexistente.
+3. Teste as bordas: vazio, inválido, repetido, no limite, inexistente. Se o SPEC promete que os dados continuam lá depois de reiniciar, confira: `scripts/aplicacao.sh subir`, grave, `scripts/aplicacao.sh reiniciar`, consulte e, no fim, `parar`.
 4. Rode `scripts/verificar.sh`.
 5. Passou tudo: faça commit dos testes novos. Não faça push.
 
