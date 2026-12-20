@@ -1,1 +1,1 @@
-[{"pasta": "web", "linguagem": "nextjs", "porta": 3000, "usa": ["postgres"]}]
+[{"pasta":"web","linguagem":"nextjs","porta":3000,"usa":["postgres"]},{"pasta":"api","linguagem":"go","porta":8080}]
