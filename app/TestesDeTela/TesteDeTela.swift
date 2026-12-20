@@ -80,8 +80,14 @@ class TesteDeTela: XCTestCase {
             .application, .window, .group, .other, .scrollView, .table, .collectionView, .menuBar,
         ]
         let touchBar = app.touchBars.allElementsBoundByIndex.map(\.frame)  // o que há nela também é do sistema
+        #if os(macOS)
+            // A tela do Mac do GitHub tem resolução baixa, e nela a conta do contraste reprova até preto no branco.
+            let conferencias = XCUIAccessibilityAuditType.all.subtracting(.contrast)
+        #else
+            let conferencias = XCUIAccessibilityAuditType.all
+        #endif
         var problemas: [String] = []
-        try app.performAccessibilityAudit { problema in
+        try app.performAccessibilityAudit(for: conferencias) { problema in
             guard let elemento = problema.element, !caixas.contains(elemento.elementType),
                 !touchBar.contains(where: elemento.frame.intersects)
             else { return true }
