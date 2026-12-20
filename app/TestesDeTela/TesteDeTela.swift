@@ -4,6 +4,7 @@ import XCTest
 @MainActor
 class TesteDeTela: XCTestCase {
     let app = XCUIApplication()
+    private let lugar = UUID().uuidString
 
     override func setUp() async throws {
         continueAfterFailure = false
@@ -18,11 +19,12 @@ class TesteDeTela: XCTestCase {
         add(tela)
     }
 
-    /// Abre o aplicativo do zero, sem os dados de outro teste: com "teste" ligado, ele guarda tudo só na memória.
+    /// Abre o aplicativo. Ele recebe em "teste" o nome de um lugar só deste teste para guardar os dados, que
+    /// começa vazio. Chamar de novo é fechar e abrir: o que foi guardado tem de continuar lá.
     /// Opção nova também vai em par, nome e valor. Solta, o Mac a entende como arquivo e não abre a janela.
     @discardableResult
     func abrir(_ opcoes: [String] = []) -> XCUIApplication {
-        app.launchArguments = ["-teste", "YES", "-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR"] + opcoes
+        app.launchArguments = ["-teste", lugar, "-AppleLanguages", "(pt-BR)", "-AppleLocale", "pt_BR"] + opcoes
         app.launch()
         return app
     }

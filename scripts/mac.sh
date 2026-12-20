@@ -14,11 +14,13 @@ MINIMO=80 # % das linhas de App/, somando iPhone e Mac. A do Nucleo é medida em
 # O macOS não traz o comando timeout: o alarme do perl continua valendo depois do exec.
 limite() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 
-xcode() { # xcode <ação> <opções...>: o que ele diz vai para xcode.log
+xcode() { # xcode <segundos> <ação> <opções...>: o que ele diz vai para xcode.log
+  local prazo=$1
+  shift
   local assinatura=(CODE_SIGNING_ALLOWED=NO)
   # No Mac o aplicativo precisa de assinatura para rodar fechado na própria caixa; "-" é a local, sem conta.
   if [ "$alvo" = mac ]; then assinatura=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=); fi
-  (cd "$pasta" && limite 600 xcodebuild "$@" -project App.xcodeproj -scheme App -destination "$destino" "${assinatura[@]}") >> "$saida/xcode.log" 2>&1
+  (cd "$pasta" && limite "$prazo" xcodebuild "$@" -project App.xcodeproj -scheme App -destination "$destino" "${assinatura[@]}") >> "$saida/xcode.log" 2>&1
 }
 
 # O iPhone comum mais novo, no sistema mais novo que este Xcode conhece: com um mais novo que ele, trava.
@@ -39,7 +41,7 @@ testa() {
   else
     nome="macOS $(sw_vers -productVersion)" destino="platform=macOS,arch=arm64"
   fi
-  if ! xcode build-for-testing -derivedDataPath .resultado/build -enableCodeCoverage YES; then
+  if ! xcode 600 build-for-testing -derivedDataPath .resultado/build -enableCodeCoverage YES; then
     echo "FALHOU: $alvo: não compilou"
     grep -E '^[^ |].*(error|warning): ' "$saida/xcode.log" | grep -v appintentsmetadataprocessor | sed "s#$PWD/##g" | sort -u | head -30
     return 1
@@ -47,9 +49,11 @@ testa() {
   if [ "$alvo" = iphone ]; then
     xcrun simctl boot "$aparelho"; limite 420 xcrun simctl bootstatus "$aparelho" -b; sleep 60 # recém-ligado, ele ainda está se arrumando
   fi >> "$saida/xcode.log" 2>&1
+  # No Mac rodam todos os testes; no iPhone, que aqui é dez vezes mais lento, só o passeio, com as fotos.
   # A máquina às vezes engasga: teste que falhou tem uma segunda chance.
-  xcode test-without-building -derivedDataPath .resultado/build -enableCodeCoverage YES -resultBundlePath "$saida/r.xcresult" \
-    -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled YES -default-test-execution-time-allowance 180 || saiu=1
+  xcode 1200 test-without-building -derivedDataPath .resultado/build -enableCodeCoverage YES -resultBundlePath "$saida/r.xcresult" \
+    ${aparelho:+-only-testing:TestesDeTela/Passeio} -retry-tests-on-failure -test-iterations 2 \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 600 || saiu=1
   # Ligado, o simulador ocupa tanto a máquina que o GitHub não consegue nem encerrar o trabalho.
   if [ -n "$aparelho" ]; then limite 120 xcrun simctl shutdown "$aparelho" >> "$saida/xcode.log" 2>&1; fi
 
@@ -69,6 +73,8 @@ testa() {
     if [ -n "$arquivo" ]; then grep -vE 'Menu(Bar|Item)?,' "$anexos/$arquivo" | head -60; else tail -5 "$saida/xcode.log"; fi
     return 1
   fi
+  # Sem o teste Passeio, o Xcode não roda nada e diz que deu certo.
+  [ -n "$(ls "$saida/fotos")" ] || { echo "FALHOU: $alvo: nenhuma foto. O teste TestesDeTela/Passeio.swift precisa existir e fotografar cada tela."; return 1; }
   xcrun xccov view --report --json "$saida/r.xcresult" |
     jq '[.targets[] | select(.name == "App.app") | .files[] | {path, executableLines, coveredLines}]' > "$saida/cobertura.json"
   echo "$alvo ($nome): compilou e passou nos testes de tela, $((SECONDS - inicio))s"
@@ -78,7 +84,7 @@ testa() {
 # recebe do Xcode permissão para ler o disco inteiro.
 entrega() {
   local app="$pasta/.resultado/final/Build/Products/Release/App.app"
-  xcode build -derivedDataPath .resultado/final -configuration Release || { echo "FALHOU: a versão final não compilou"; tail -5 "$saida/xcode.log"; return 1; }
+  xcode 600 build -derivedDataPath .resultado/final -configuration Release || { echo "FALHOU: a versão final não compilou"; tail -5 "$saida/xcode.log"; return 1; }
   if [[ "$(codesign -d --entitlements - --xml "$app" 2>/dev/null | tr -d ' \n\t')" != *'com.apple.security.app-sandbox</key><true/>'* ]]; then
     echo "FALHOU: no Mac, o aplicativo precisa rodar dentro da própria caixa (App Sandbox)"; return 1
   fi
@@ -111,26 +117,40 @@ na_microvm() {
   # O que já passou não vai de novo.
   guardado="${XDG_CACHE_HOME:-$HOME/.cache}/esteira/mac-$(git rev-parse "$arvore:$pasta")"
   if [ -f "$guardado" ] && [ -d "$saida/fotos" ]; then cat "$guardado"; echo "(resultado de antes: nada mudou em $pasta)"; return 0; fi
-  commit=$(git commit-tree "$arvore" -p HEAD -m "Prova no Mac") || return 1
-  ramo=mac/$(git rev-parse --short "$commit")
-  aviso=$(git push -q origin "$commit:refs/heads/$ramo" 2>&1) || { echo "Não consegui enviar o código para o GitHub: $aviso"; return 1; }
-  for _ in $(seq 1 30); do
-    execucao=$(gh run list --workflow mac.yml --commit "$commit" --json databaseId -q '.[0].databaseId // empty' 2>/dev/null)
-    [ -z "$execucao" ] || break
-    sleep 4
-  done
-  [ -n "$execucao" ] || { echo "A máquina do GitHub não começou. Veja em Actions, no repositório."; git push -q origin ":$ramo"; return 1; }
-  while :; do
-    situacao=$(gh run view "$execucao" --json status,conclusion -q '"\(.status) \(.conclusion)"' 2>/dev/null)
-    case $situacao in completed*) break ;; esac
+  mkdir -p "$(dirname "$guardado")"
+  # Se a chamada anterior foi cortada pelo tempo limite, continuo esperando a mesma execução.
+  if [ -f "$guardado.andando" ]; then
+    read -r execucao ramo < "$guardado.andando"
+  else
+    commit=$(git commit-tree "$arvore" -p HEAD -m "Prova no Mac") || return 1
+    ramo=mac/$(git rev-parse --short "$commit")
+    aviso=$(git push -q origin "$commit:refs/heads/$ramo" 2>&1) || { echo "Não consegui enviar o código para o GitHub: $aviso"; return 1; }
+    for _ in {1..30}; do
+      execucao=$(gh run list --workflow mac.yml --commit "$commit" --json databaseId -q '.[0].databaseId // empty' 2>/dev/null)
+      [ -z "$execucao" ] || break
+      sleep 4
+    done
+    [ -n "$execucao" ] || { echo "A máquina do GitHub não começou. Veja em Actions, no repositório."; git push -q origin ":$ramo"; return 1; }
+    echo "$execucao $ramo" > "$guardado.andando"
+  fi
+  for _ in {1..400}; do
+    situacao=$(gh run view "$execucao" --json status,conclusion,jobs -q '"\(.status) \(.conclusion) " + ([.jobs[] | select(.conclusion == "failure") | .name] | join(","))' 2>/dev/null)
+    case $situacao in completed* | *mac*) break ;; esac
     sleep 10
   done
+  rm -f "$guardado.andando"
   git push -q origin ":$ramo"
   rm -rf "$saida"
+  # O Mac responde em 3 minutos, e o iPhone em 10. Se o Mac já falhou, não espero o outro.
+  if [[ $situacao != completed* ]] && gh run download "$execucao" -n telas-mac -D "$saida" >/dev/null 2>&1; then
+    cat "$saida/resumo.txt"
+    echo "Não esperei o iPhone terminar: corrija isto primeiro."
+    return 1
+  fi
   gh run download "$execucao" -n telas -D "$saida" >/dev/null 2>&1 || { echo "A máquina do GitHub não devolveu o resultado. Rode de novo."; return 1; }
   cat "$saida/resumo.txt"
-  [ "$situacao" = "completed success" ] || return 1
-  mkdir -p "$(dirname "$guardado")" && cp "$saida/resumo.txt" "$guardado"
+  [[ $situacao == "completed success"* ]] || return 1
+  cp "$saida/resumo.txt" "$guardado"
   echo "fotos das telas em $pasta/.resultado/fotos"
 }
 
