@@ -21,13 +21,13 @@ var errCorpoInvalido = negocio.ErroDeValidacao{
 type novoProduto struct {
 	Nome string `json:"nome"`
 	// Ponteiro para separar "não veio", que é erro, de zero, que vale.
-	Quantidade *int `json:"quantidade"`
+	Quantidade *int `json:"qtd"`
 }
 
 type produto struct {
 	ID         int64  `json:"id"`
 	Nome       string `json:"nome"`
-	Quantidade int    `json:"quantidade"`
+	Quantidade int    `json:"qtd"`
 }
 
 func criarProduto(estoque *negocio.Estoque) http.HandlerFunc {

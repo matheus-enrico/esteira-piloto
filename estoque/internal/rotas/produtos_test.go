@@ -13,13 +13,13 @@ import (
 type produto struct {
 	ID         int64  `json:"id"`
 	Nome       string `json:"nome"`
-	Quantidade int    `json:"quantidade"`
+	Quantidade int    `json:"qtd"`
 }
 
 func TestCriaProdutoEDevolveNaConsulta(t *testing.T) {
 	app := aplicacao(t)
 
-	codigo, corpo := pedir(t, app, http.MethodPost, "/produtos", `{"nome":"Caneta azul","quantidade":5}`)
+	codigo, corpo := pedir(t, app, http.MethodPost, "/produtos", `{"nome":"Caneta azul","qtd":5}`)
 
 	var criado produto
 	if err := json.Unmarshal([]byte(corpo), &criado); err != nil || codigo != http.StatusCreated {
@@ -49,8 +49,8 @@ func TestRespondeNaoEncontradoParaProdutoQueNaoExiste(t *testing.T) {
 func TestAceitaOsLimitesDoCadastro(t *testing.T) {
 	app := aplicacao(t)
 	for caso, corpo := range map[string]string{
-		"nome de 1 letra e quantidade 0":          `{"nome":"é","quantidade":0}`,
-		"nome de 100 letras e quantidade 1000000": `{"nome":"` + strings.Repeat("ç", 100) + `","quantidade":1000000}`,
+		"nome de 1 letra e quantidade 0":          `{"nome":"é","qtd":0}`,
+		"nome de 100 letras e quantidade 1000000": `{"nome":"` + strings.Repeat("ç", 100) + `","qtd":1000000}`,
 	} {
 		t.Run(caso, func(t *testing.T) {
 			if codigo, resposta := pedir(t, app, http.MethodPost, "/produtos", corpo); codigo != http.StatusCreated {
@@ -68,19 +68,19 @@ func TestRecusaCadastroInvalido(t *testing.T) {
 	)
 	app := aplicacao(t)
 	for caso, c := range map[string]struct{ corpo, erro string }{
-		"nome vazio":                 {`{"nome":"","quantidade":1}`, erroNome},
-		"nome só com espaços":        {`{"nome":"  ","quantidade":1}`, erroNome},
-		"nome com caractere nulo":    {`{"nome":"a\u0000b","quantidade":1}`, erroNome},
-		"nome de 101 letras":         {`{"nome":"` + strings.Repeat("ç", 101) + `","quantidade":1}`, erroNome},
-		"sem nome":                   {`{"quantidade":1}`, erroNome},
-		"quantidade negativa":        {`{"nome":"Caneta","quantidade":-1}`, erroQuantidade},
-		"quantidade acima do limite": {`{"nome":"Caneta","quantidade":1000001}`, erroQuantidade},
+		"nome vazio":                 {`{"nome":"","qtd":1}`, erroNome},
+		"nome só com espaços":        {`{"nome":"  ","qtd":1}`, erroNome},
+		"nome com caractere nulo":    {`{"nome":"a\u0000b","qtd":1}`, erroNome},
+		"nome de 101 letras":         {`{"nome":"` + strings.Repeat("ç", 101) + `","qtd":1}`, erroNome},
+		"sem nome":                   {`{"qtd":1}`, erroNome},
+		"quantidade negativa":        {`{"nome":"Caneta","qtd":-1}`, erroQuantidade},
+		"quantidade acima do limite": {`{"nome":"Caneta","qtd":1000001}`, erroQuantidade},
 		"sem quantidade":             {`{"nome":"Caneta"}`, erroQuantidade},
-		"quantidade quebrada":        {`{"nome":"Caneta","quantidade":1.5}`, erroCorpo},
-		"quantidade em texto":        {`{"nome":"Caneta","quantidade":"1"}`, erroCorpo},
+		"quantidade quebrada":        {`{"nome":"Caneta","qtd":1.5}`, erroCorpo},
+		"quantidade em texto":        {`{"nome":"Caneta","qtd":"1"}`, erroCorpo},
 		"corpo que não é JSON":       {`nome=Caneta`, erroCorpo},
 		"corpo vazio":                {``, erroCorpo},
-		"corpo grande demais":        {`{"nome":"` + strings.Repeat("a", 70000) + `","quantidade":1}`, erroCorpo},
+		"corpo grande demais":        {`{"nome":"` + strings.Repeat("a", 70000) + `","qtd":1}`, erroCorpo},
 	} {
 		t.Run(caso, func(t *testing.T) {
 			codigo, corpo := pedir(t, app, http.MethodPost, "/produtos", c.corpo)
@@ -98,7 +98,7 @@ func TestNaoMostraOErroInternoQuandoOBancoCai(t *testing.T) {
 
 	for _, p := range []struct{ metodo, caminho, corpo string }{
 		{http.MethodGet, "/produtos/1", ""},
-		{http.MethodPost, "/produtos", `{"nome":"Caneta","quantidade":1}`},
+		{http.MethodPost, "/produtos", `{"nome":"Caneta","qtd":1}`},
 	} {
 		codigo, corpo := pedir(t, app, p.metodo, p.caminho, p.corpo)
 		if codigo != http.StatusInternalServerError || corpo != `{"erro":"erro interno"}` {
