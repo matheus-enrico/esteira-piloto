@@ -15,7 +15,7 @@ func TestRespondeQueEstaNoAr(t *testing.T) {
 	if resposta.Code != http.StatusOK {
 		t.Fatalf("esperava 200, veio %d", resposta.Code)
 	}
-	if corpo := strings.TrimSpace(resposta.Body.String()); corpo != `{"situacao":"ok"}` {
+	if corpo := strings.TrimSpace(resposta.Body.String()); corpo != `{"estado":"ok"}` {
 		t.Fatalf("corpo inesperado: %s", corpo)
 	}
 }

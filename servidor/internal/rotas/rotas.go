@@ -15,7 +15,7 @@ func Novas() http.Handler {
 }
 
 func saude(w http.ResponseWriter, _ *http.Request) {
-	responder(w, http.StatusOK, map[string]string{"situacao": "ok"})
+	responder(w, http.StatusOK, map[string]string{"estado": "ok"})
 }
 
 func responder(w http.ResponseWriter, codigo int, corpo any) {
