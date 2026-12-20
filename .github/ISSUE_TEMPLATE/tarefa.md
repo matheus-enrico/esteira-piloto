@@ -9,6 +9,12 @@ about: Uma entrega pequena e testável, tirada do SPEC
 ## Critérios de aceite
 - [ ] 
 
+## Onde testar
+
+
+## Depende de
+Nenhuma.
+
 ## Contexto para o agente (leia só isto)
 - SPEC: seções 
-- Memória: convencoes.md
+- Memória: convencoes.md, glossario.md
