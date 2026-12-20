@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Compila o aplicativo e testa as telas no iPhone (simulador) e no Mac. Só para a parte "apple".
+#   scripts/mac.sh <pasta>                 na microVM, que é Linux: manda o código para duas máquinas do GitHub
+#                                          (ramificação mac/..., que some no fim), espera e traz o resultado
+#   scripts/mac.sh <pasta> mac | iphone    o trabalho de cada máquina        .github/workflows/mac.yml
+#   scripts/mac.sh <pasta> juntar          soma os dois resultados                      "
+# São duas máquinas porque o simulador do iPhone ocupa uma inteira.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)" || exit 1
+pasta=${1:?uso: scripts/mac.sh <pasta>}
+saida="$PWD/$pasta/.resultado"
+MINIMO=80 # % das linhas de App/, somando iPhone e Mac. A do Nucleo é medida em scripts/verificar.sh
+
+# O macOS não traz o comando timeout: o alarme do perl continua valendo depois do exec.
+limite() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+
+xcode() { # xcode <ação> <opções...>: o que ele diz vai para xcode.log
+  local assinatura=(CODE_SIGNING_ALLOWED=NO)
+  # No Mac o aplicativo precisa de assinatura para rodar fechado na própria caixa; "-" é a local, sem conta.
+  if [ "$alvo" = mac ]; then assinatura=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=); fi
+  (cd "$pasta" && limite 600 xcodebuild "$@" -project App.xcodeproj -scheme App -destination "$destino" "${assinatura[@]}") >> "$saida/xcode.log" 2>&1
+}
+
+# O iPhone comum mais novo, no sistema mais novo que este Xcode conhece: com um mais novo que ele, trava.
+escolhe_iphone() {
+  xcrun simctl list devices available -j | jq -r --arg sdk "$(xcrun --sdk iphonesimulator --show-sdk-version)" '
+    ($sdk | split(".") | map(tonumber)) as $sdk
+    | [.devices | to_entries[] | select(.key | contains("iOS")) | (.key | [scan("[0-9]+") | tonumber]) as $v | select($v <= $sdk)
+      | .value[] | select(.name | startswith("iPhone")) | {v: $v, udid, name, n: (.name | capture("^iPhone (?<n>[0-9]+)( Pro)?$").n // "0" | tonumber)}]
+    | sort_by(.n > 0, .v, .n, .name) | last // empty | [.udid, "\(.name), iOS \(.v | join("."))"] | @tsv'
+}
+
+testa() {
+  local inicio=$SECONDS saiu=0 anexos="$saida/anexos" arquivo nome aparelho=
+  if [ "$alvo" = iphone ]; then
+    IFS=$'\t' read -r aparelho nome < <(escolhe_iphone)
+    [ -n "$aparelho" ] || { echo "FALHOU: não achei simulador de iPhone"; return 1; }
+    destino="platform=iOS Simulator,id=$aparelho"
+  else
+    nome="macOS $(sw_vers -productVersion)" destino="platform=macOS,arch=arm64"
+  fi
+  if ! xcode build-for-testing -derivedDataPath .resultado/build -enableCodeCoverage YES; then
+    echo "FALHOU: $alvo: não compilou"
+    grep -E '^[^ |].*(error|warning): ' "$saida/xcode.log" | grep -v appintentsmetadataprocessor | sed "s#$PWD/##g" | sort -u | head -30
+    return 1
+  fi
+  if [ "$alvo" = iphone ]; then
+    xcrun simctl boot "$aparelho"; limite 420 xcrun simctl bootstatus "$aparelho" -b; sleep 60 # recém-ligado, ele ainda está se arrumando
+  fi >> "$saida/xcode.log" 2>&1
+  # A máquina às vezes engasga: teste que falhou tem uma segunda chance.
+  xcode test-without-building -derivedDataPath .resultado/build -enableCodeCoverage YES -resultBundlePath "$saida/r.xcresult" \
+    -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled YES -default-test-execution-time-allowance 180 || saiu=1
+
+  # Cada foto fica com o nome que o teste escolheu.
+  limite 120 xcrun xcresulttool export attachments --path "$saida/r.xcresult" --output-path "$anexos" >> "$saida/xcode.log" 2>&1
+  mkdir -p "$saida/fotos"
+  jq -r '.[].attachments[] | [.exportedFileName, (.suggestedHumanReadableName | sub("_[0-9]+_[0-9A-F-]{36}"; ""))] | @tsv' "$anexos/manifest.json" 2>/dev/null |
+    while IFS=$'\t' read -r arquivo nome; do
+      case $nome in *.png | *.jpg | *.jpeg | *.heic) cp "$anexos/$arquivo" "$saida/fotos/$alvo - $nome" ;; esac
+    done
+  if [ $saiu -ne 0 ]; then
+    echo "FALHOU: $alvo ($nome)"
+    xcrun xcresulttool get test-results summary --path "$saida/r.xcresult" 2>/dev/null |
+      jq -r '.testFailures[]? | "\(.testIdentifierString // .testName): \(.failureText)"' | sort -u | head -20
+    # O que havia na tela na hora da falha: um agente não tem como ver o aparelho.
+    arquivo=$(jq -r '[.[].attachments[] | select(.suggestedHumanReadableName | startswith("tela na hora da falha")) | .exportedFileName][0] // empty' "$anexos/manifest.json" 2>/dev/null)
+    if [ -n "$arquivo" ]; then grep -vE 'Menu(Bar|Item)?,' "$anexos/$arquivo" | head -60; else tail -5 "$saida/xcode.log"; fi
+    return 1
+  fi
+  xcrun xccov view --report --json "$saida/r.xcresult" |
+    jq '[.targets[] | select(.name == "App.app") | .files[] | {path, executableLines, coveredLines}]' > "$saida/cobertura.json"
+  echo "$alvo ($nome): compilou e passou nos testes de tela, $((SECONDS - inicio))s"
+}
+
+# O aplicativo de Mac para o dono experimentar, só no PR. Montado à parte, porque o que é usado nos testes
+# recebe do Xcode permissão para ler o disco inteiro.
+entrega() {
+  local app="$pasta/.resultado/final/Build/Products/Release/App.app"
+  xcode build -derivedDataPath .resultado/final -configuration Release || { echo "FALHOU: a versão final não compilou"; tail -5 "$saida/xcode.log"; return 1; }
+  if [[ "$(codesign -d --entitlements - --xml "$app" 2>/dev/null | tr -d ' \n\t')" != *'com.apple.security.app-sandbox</key><true/>'* ]]; then
+    echo "FALHOU: no Mac, o aplicativo precisa rodar dentro da própria caixa (App Sandbox)"; return 1
+  fi
+  ditto -c -k --keepParent "$app" "$saida/App-mac.zip"
+}
+
+juntar() {
+  local erros=0 alvo total
+  mkdir -p "$saida/fotos"
+  for alvo in mac iphone; do
+    if [ ! -s "$saida/telas-$alvo/resumo.txt" ]; then echo "FALHOU: $alvo: a máquina do GitHub parou no meio. Rode de novo."; erros=1; continue; fi
+    cat "$saida/telas-$alvo/resumo.txt"
+    ! grep -q '^FALHOU' "$saida/telas-$alvo/resumo.txt" || erros=1
+    cp "$saida/telas-$alvo"/fotos/* "$saida/fotos/" 2>/dev/null
+    cp "$saida/telas-$alvo"/*.zip "$saida/" 2>/dev/null
+    cp "$saida/telas-$alvo/xcode.log" "$saida/$alvo.log" 2>/dev/null
+  done
+  [ $erros -eq 0 ] || return 1
+  # Uma linha vale como testada se o iPhone ou o Mac passou por ela.
+  total=$(jq -s 'add | group_by(.path) | map(max_by(.coveredLines)) | (map(.executableLines) | add // 0) as $t
+    | if $t == 0 then 100 else (map(.coveredLines) | add) * 100 / $t | floor end' "$saida"/telas-*/cobertura.json)
+  echo "cobertura das telas: $total%"
+  [ "$total" -ge $MINIMO ] || { echo "FALHOU: o mínimo é $MINIMO%"; return 1; }
+}
+
+na_microvm() {
+  local arvore commit ramo guardado execucao situacao aviso
+  # O que está na pasta agora, mesmo sem commit, sem mexer no que o agente está fazendo.
+  arvore=$(export GIT_INDEX_FILE; GIT_INDEX_FILE=$(mktemp -u); git read-tree HEAD && git add -A && git write-tree; rm -f "$GIT_INDEX_FILE") || return 1
+  # O que já passou não vai de novo.
+  guardado="${XDG_CACHE_HOME:-$HOME/.cache}/esteira/mac-$(git rev-parse "$arvore:$pasta")"
+  if [ -f "$guardado" ] && [ -d "$saida/fotos" ]; then cat "$guardado"; echo "(resultado de antes: nada mudou em $pasta)"; return 0; fi
+  commit=$(git commit-tree "$arvore" -p HEAD -m "Prova no Mac") || return 1
+  ramo=mac/$(git rev-parse --short "$commit")
+  aviso=$(git push -q origin "$commit:refs/heads/$ramo" 2>&1) || { echo "Não consegui enviar o código para o GitHub: $aviso"; return 1; }
+  for _ in $(seq 1 30); do
+    execucao=$(gh run list --workflow mac.yml --commit "$commit" --json databaseId -q '.[0].databaseId // empty' 2>/dev/null)
+    [ -z "$execucao" ] || break
+    sleep 4
+  done
+  [ -n "$execucao" ] || { echo "A máquina do GitHub não começou. Veja em Actions, no repositório."; git push -q origin ":$ramo"; return 1; }
+  while :; do
+    situacao=$(gh run view "$execucao" --json status,conclusion -q '"\(.status) \(.conclusion)"' 2>/dev/null)
+    case $situacao in completed*) break ;; esac
+    sleep 10
+  done
+  git push -q origin ":$ramo"
+  rm -rf "$saida"
+  gh run download "$execucao" -n telas -D "$saida" >/dev/null 2>&1 || { echo "A máquina do GitHub não devolveu o resultado. Rode de novo."; return 1; }
+  cat "$saida/resumo.txt"
+  [ "$situacao" = "completed success" ] || return 1
+  mkdir -p "$(dirname "$guardado")" && cp "$saida/resumo.txt" "$guardado"
+  echo "fotos das telas em $pasta/.resultado/fotos"
+}
+
+alvo=${2:-}
+case $alvo in
+  '') na_microvm; exit ;;
+  mac | iphone) rm -rf "$saida"; mkdir -p "$saida"; faz() { testa && if [ "$alvo" = mac ] && [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then entrega; fi; } ;;
+  juntar) faz() { juntar; } ;;
+  *) echo "uso: scripts/mac.sh <pasta>"; exit 1 ;;
+esac
+# Para um arquivo, e não por um cano: um programa que ficasse para trás seguraria o cano, e o script, para sempre.
+faz > "$saida/resumo.txt" 2>&1
+saiu=$?
+cat "$saida/resumo.txt"
+exit $saiu
