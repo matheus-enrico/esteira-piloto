@@ -41,7 +41,7 @@ class MedicaoTests {
 
     @Test
     void modeloQueUsaAsFerramentasAcertaTudo() {
-        var resultados = mede(this::atendeDireito);
+        var resultados = mede(MedicaoTests::atendeDireito);
 
         // Três idas ao modelo por rodada, duas rodadas: lista, vê o saldo e responde.
         assertThat(resultados).containsExactly(
@@ -97,7 +97,7 @@ class MedicaoTests {
         }
     }
 
-    private String atendeDireito(String ultimo) {
+    static String atendeDireito(String ultimo) {
         if (ultimo.isEmpty()) {
             return chama("listar_contas", Map.of());
         }

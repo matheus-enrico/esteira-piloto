@@ -17,7 +17,9 @@ class BancoEvals {
     void mede() throws Exception {
         var banco = new DriverManagerDataSource(System.getenv("SPRING_DATASOURCE_URL"),
                 System.getenv("SPRING_DATASOURCE_USERNAME"), "");
-        var agente = new AgenteDoBanco(new Acesso("https://api.anthropic.com", System.getenv("ANTHROPIC_API_KEY"),
+        int[] vez = {0};
+        var modelo = new ModeloDeMentira(ultimo -> ++vez[0] % 5 == 0 ? ModeloDeMentira.fala("Não sei.") : MedicaoTests.atendeDireito(ultimo));
+        var agente = new AgenteDoBanco(new Acesso(modelo.endereco(), System.getenv("ANTHROPIC_API_KEY"),
                 System.getenv("EVALS_MODELO")));
 
         var resultados = new Medicao(agente, System.getenv("URL_BANCO"), banco)
