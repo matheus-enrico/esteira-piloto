@@ -1,0 +1,31 @@
+# Aplicativo para iPhone e Mac (Swift e SwiftUI)
+
+## Comandos
+Todos pela raiz do projeto, com `scripts/rodar.sh <pasta>` na frente.
+
+- Um teste só, em segundos: `swift test --package-path Nucleo --filter <nome>`
+- Formatar: `swift format --in-place --recursive App Nucleo TestesDeTela`
+
+Esta microVM é Linux e não compila tela. `scripts/mac.sh <pasta>` manda o código para um Mac do GitHub e traz erros e fotos, em 3 a 8 minutos: use o tempo limite de 10. O `scripts/verificar.sh` já o chama no fim. Para gastar poucas idas, deixe a regra pronta no `Nucleo` antes e junte as mudanças de tela.
+
+## Onde fica cada coisa
+| Pasta | Conteúdo | Pode chamar |
+|---|---|---|
+| `App/` | telas em SwiftUI, uma por arquivo, e o que é próprio da Apple (guardar dados, notificação) | `Nucleo` |
+| `Nucleo/Sources/` | regras, cálculos, validação e o estado das telas; nada de SwiftUI nem UIKit | nada |
+| `Nucleo/Tests/` | testes das regras | `Nucleo` |
+| `TestesDeTela/` | testes que usam o aplicativo como uma pessoa, no iPhone e no Mac | o aplicativo |
+
+Arquivo novo entra no projeto sozinho: não mexa em `App.xcodeproj`. Dependência nova vai em `Nucleo/Package.swift`.
+
+## Padrões
+- O mesmo código serve iPhone, iPad e Mac. Diferença pequena com `#if os(macOS)`; tela diferente, arquivo diferente.
+- O estado da tela é uma classe `@MainActor @Observable` no `Nucleo`, que recebe pelo construtor quem guarda os dados (um `protocol`).
+- Dados no aparelho: SwiftData, em `App/`. Senha e chave: Keychain. Com `UserDefaults.standard.bool(forKey: "teste")`, tudo só na memória.
+- Texto, botão e espaçamento do sistema: funcionam sozinhos com letra grande, modo escuro e leitor de tela. Ícone sem texto leva `accessibilityLabel`.
+- Nada de `!`, `try!` nem `as!`.
+
+## Testes
+- Regra nova: teste no `Nucleo`, com Swift Testing.
+- Tela nova: teste em `TestesDeTela/`, filho de `TesteDeTela`, com `fotografar("nome do momento")` em cada estado (vazio, preenchido, erro) e `conferirAcessibilidade()`. O CLIENTE julga por essas fotos.
+- Ache os elementos pelo que a pessoa lê: `texto("...")`, `app.buttons["..."]`. Se não der, por `accessibilityIdentifier`.
