@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"app/internal/dados"
+	"app/internal/negocio"
 	"app/internal/rotas"
 )
 
@@ -23,7 +24,7 @@ func main() {
 	}
 	servidor := &http.Server{
 		Addr:              ":" + porta,
-		Handler:           rotas.Novas(banco),
+		Handler:           rotas.Novas(banco, negocio.NovoEstoque(dados.NovosProdutos(banco))),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Fatal(servidor.ListenAndServe())

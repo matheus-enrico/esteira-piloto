@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+
+	"app/internal/negocio"
 )
 
 // Banco é o que as rotas precisam saber dele: se responde.
@@ -14,9 +16,11 @@ type Banco interface {
 }
 
 // Novas devolve todas as rotas da aplicação.
-func Novas(banco Banco) http.Handler {
+func Novas(banco Banco, estoque *negocio.Estoque) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /saude", saude(banco))
+	mux.HandleFunc("POST /produtos", criarProduto(estoque))
+	mux.HandleFunc("GET /produtos/{id}", consultarProduto(estoque))
 	return mux
 }
 
