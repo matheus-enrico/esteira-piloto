@@ -1,1 +1,1 @@
-[]
+[{"pasta": "banco", "linguagem": "java", "porta": 8080, "usa": ["postgres", "keycloak"]}]
