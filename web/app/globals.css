@@ -47,3 +47,53 @@ a {
     color-scheme: dark;
   }
 }
+
+main {
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+
+main,
+form,
+section {
+  display: grid;
+  gap: 1rem;
+}
+
+.campo {
+  display: grid;
+  gap: 0.25rem;
+}
+
+input,
+button {
+  padding: 0.6rem;
+  font: inherit;
+}
+
+.erro {
+  color: light-dark(#b00020, #ff8a8a);
+}
+
+.total {
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
+.gastos {
+  list-style: none;
+}
+
+.gastos li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid currentColor;
+}
+
+.descricao {
+  overflow-wrap: anywhere;
+}
