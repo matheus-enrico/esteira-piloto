@@ -6,7 +6,7 @@ name: Versão
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'pom.xml']
+    paths-ignore: ['docs/**', 'memoria/**', 'papeis/**', 'scripts/**', '.github/**', '*.md']
 
 permissions:
   contents: write # só para criar a tag

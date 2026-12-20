@@ -2,6 +2,7 @@
 
 ## Sempre
 - convencoes.md — padrões de código e nomes
+- glossario.md — as palavras do negócio, com um sentido só
 
 ## Só quando a tarefa envolver...
 - arquitetura.md — camadas e módulos (nova funcionalidade, refatoração)
