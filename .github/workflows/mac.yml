@@ -24,14 +24,14 @@ jobs:
         alvo: [mac, iphone]
     name: ${{ matrix.alvo }}
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Compilar e testar as telas
-        timeout-minutes: 20
+        timeout-minutes: 40
         env:
           BASE: ${{ inputs.base }}
           ALVO: ${{ matrix.alvo }}
@@ -46,6 +46,7 @@ jobs:
             if git cat-file -e "origin/$BASE:scripts/mac.sh" 2>/dev/null; then git show "origin/$BASE:scripts/mac.sh" > "$mac"; fi
             if git cat-file -e "origin/$BASE:$apoio" 2>/dev/null; then git checkout -q "origin/$BASE" -- "$apoio"; fi
           fi
+          sudo mdutil -a -i off > /dev/null || true # a busca do macOS disputa a máquina com o simulador
           bash "$mac" "$pasta" "$ALVO"
       - name: Guardar o resultado
         if: always()
