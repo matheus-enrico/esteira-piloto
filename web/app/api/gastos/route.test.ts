@@ -39,8 +39,10 @@ test.each([
   ["ausente", undefined],
   ["nulo", null],
   ["texto", "12.50"],
+  ["booleano", true],
   ["zero", 0],
   ["negativo", -5],
+  ["negativo pequeno", -0.01],
   ["com três casas", 1.234],
   ["menor que um centavo", 0.0000001],
 ])("recusa valor %s", async (_caso, valor) => {
@@ -124,6 +126,42 @@ test("consulta do mais recente para o mais antigo, também no mesmo dia, com a s
   const { gastos, total } = await resposta.json();
   expect(gastos.map((gasto: { descricao: string }) => gasto.descricao)).toEqual(["terceiro", "segundo", "primeiro"]);
   expect(total).toBe(12.8);
+});
+
+test("ignora data e id enviados no pedido e usa a data atual do servidor", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 2, 5, 10, 0) });
+
+  const resposta = await registrar({ id: 999, valor: 10, descricao: "Almoço", data: "2020-01-01" });
+
+  expect(resposta.status).toBe(201);
+  expect(await resposta.json()).toEqual({ id: 1, valor: 10, descricao: "Almoço", data: "2026-03-05" });
+});
+
+test("permite registrar gastos repetidos com ids distintos e soma ambos no total", async () => {
+  const primeiro = await registrar({ valor: 5.5, descricao: "Café" });
+  const segundo = await registrar({ valor: 5.5, descricao: "Café" });
+
+  expect(primeiro.status).toBe(201);
+  expect(segundo.status).toBe(201);
+  const { gastos, total } = await (await GET()).json();
+  expect(gastos).toHaveLength(2);
+  expect(gastos[0].id).not.toBe(gastos[1].id);
+  expect(total).toBe(11);
+});
+
+test("ordena gastos de dias diferentes do mais recente para o mais antigo preservando cada data", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 2, 4, 18, 0) });
+  await registrar({ valor: 20, descricao: "Ontem" });
+  vi.setSystemTime(new Date(2026, 2, 5, 9, 0));
+  await registrar({ valor: 30, descricao: "Hoje" });
+
+  const { gastos, total } = await (await GET()).json();
+
+  expect(gastos.map((gasto: { descricao: string; data: string }) => [gasto.descricao, gasto.data])).toEqual([
+    ["Hoje", "2026-03-05"],
+    ["Ontem", "2026-03-04"],
+  ]);
+  expect(total).toBe(50);
 });
 
 test("sem gastos, devolve lista vazia e total zero", async () => {

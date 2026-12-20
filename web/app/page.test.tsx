@@ -24,8 +24,9 @@ afterEach(() => {
 });
 
 async function abrirTela() {
-  const { rerender } = render(await Inicio());
-  navegacao.refresh.mockImplementation(async () => rerender(await Inicio()));
+  const resultado = render(await Inicio());
+  navegacao.refresh.mockImplementation(async () => resultado.rerender(await Inicio()));
+  return resultado;
 }
 
 async function registrar(valor: string, descricao: string) {
@@ -66,24 +67,95 @@ test("gasto salvo aparece no topo, com a data de hoje, e o total muda", async ()
   expect(screen.getByLabelText("Descrição")).toHaveValue("");
 });
 
-test.each(["", "abc", "-5", "0", "1,234", "1.234,56", "0.10000000000000000001"])("recusa na tela o valor '%s'", async (valor) => {
+test.each(["", "abc", "-5", "0", "0,00", "12,", ",50", "1,234", "1.234,56", "0.10000000000000000001"])(
+  "recusa na tela o valor '%s'",
+  async (valor) => {
+    await abrirTela();
+
+    await registrar(valor, "Almoço");
+
+    expect(await screen.findByText("O valor deve ser positivo e ter no máximo duas casas decimais.")).toBeVisible();
+    expect(screen.getByLabelText("Valor (R$)")).toBeInvalid();
+    expect(screen.getByLabelText("Descrição")).toHaveValue("Almoço");
+    expect(screen.getByText("Nenhum gasto registrado")).toBeVisible();
+  },
+);
+
+test("recusa na tela valor acima do limite", async () => {
   await abrirTela();
 
-  await registrar(valor, "Almoço");
+  await registrar("10000000000000", "Almoço");
 
-  expect(await screen.findByText("O valor deve ser positivo e ter no máximo duas casas decimais.")).toBeVisible();
+  expect(await screen.findByText("O valor deve ser menor que 10 trilhões de reais.")).toBeVisible();
   expect(screen.getByLabelText("Valor (R$)")).toBeInvalid();
-  expect(screen.getByLabelText("Descrição")).toHaveValue("Almoço");
   expect(screen.getByText("Nenhum gasto registrado")).toBeVisible();
 });
 
-test("mostra o problema no campo descrição", async () => {
+test.each([
+  ["vazia", ""],
+  ["só com espaços", "   "],
+  ["acima de 200 caracteres", "a".repeat(201)],
+])("mostra o problema no campo descrição %s", async (_caso, descricao) => {
+  const pessoa = userEvent.setup({ delay: null });
   await abrirTela();
 
-  await registrar("10", "");
+  await pessoa.type(screen.getByLabelText("Valor (R$)"), "10");
+  if (descricao) {
+    await pessoa.click(screen.getByLabelText("Descrição"));
+    await pessoa.paste(descricao);
+  }
+  await pessoa.click(screen.getByRole("button", { name: "Registrar" }));
 
   expect(await screen.findByText("A descrição deve ter de 1 a 200 caracteres.")).toBeVisible();
   expect(screen.getByLabelText("Descrição")).toBeInvalid();
+  expect(screen.getByText("Nenhum gasto registrado")).toBeVisible();
+});
+
+test("limpa os erros e registra pelo teclado depois que a pessoa corrige os campos", async () => {
+  await abrirTela();
+
+  await registrar("", "");
+  expect(await screen.findByText("O valor deve ser positivo e ter no máximo duas casas decimais.")).toBeVisible();
+  expect(screen.getByText("A descrição deve ter de 1 a 200 caracteres.")).toBeVisible();
+  expect(screen.getByLabelText("Valor (R$)")).toBeInvalid();
+  expect(screen.getByLabelText("Descrição")).toBeInvalid();
+
+  await userEvent.type(screen.getByLabelText("Valor (R$)"), "12,5");
+  await userEvent.type(screen.getByLabelText("Descrição"), "Café{Enter}");
+
+  expect(await screen.findByText("Total: R$ 12,50")).toBeVisible();
+  expect(screen.getByText("R$ 12,50")).toBeVisible();
+  expect(screen.getByLabelText("Valor (R$)")).toBeValid();
+  expect(screen.getByLabelText("Descrição")).toBeValid();
+});
+
+test("escapa HTML na descrição ao exibir o gasto", async () => {
+  const { container } = await abrirTela();
+  const texto = "<script>alert(1)</script>";
+
+  await registrar("5", texto);
+
+  expect(await screen.findByText(texto)).toBeVisible();
+  expect(container.querySelector("script")).toBeNull();
+});
+
+test("mantém os gastos e o total depois de fechar e abrir a tela", async () => {
+  const { unmount } = await abrirTela();
+
+  await registrar("0,1", "Bala 1");
+  expect(await screen.findByText("Total: R$ 0,10")).toBeVisible();
+  await registrar("0,2", "Bala 2");
+  expect(await screen.findByText("Total: R$ 0,30")).toBeVisible();
+  unmount();
+
+  await abrirTela();
+
+  expect(screen.getByText("Total: R$ 0,30")).toBeVisible();
+  const itens = screen.getAllByRole("listitem");
+  expect(itens.map((item) => item.textContent)).toEqual([
+    expect.stringContaining("Bala 2"),
+    expect.stringContaining("Bala 1"),
+  ]);
 });
 
 test("com o banco fora do ar, avisa nas duas pontas e guarda o que foi digitado", async () => {
@@ -105,6 +177,7 @@ test("com o banco fora do ar, avisa nas duas pontas e guarda o que foi digitado"
 
   render(await telaSemBanco.default());
   expect(screen.getByText("Não foi possível carregar os gastos.")).toBeVisible();
+  expect(document.body.textContent).not.toMatch(/ECONNREFUSED|postgres|segredo/i);
   avisar.mockRestore();
 });
 
