@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <AnalysisModeSecurity>All</AnalysisModeSecurity>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Quem confere dependência vulnerável é o OSV-Scanner, com a regra de gravidade do porteiro. -->
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+</Project>

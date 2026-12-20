@@ -1,1 +1,32 @@
-[]
+[
+  {
+    "pasta": "nextjs",
+    "linguagem": "nextjs",
+    "porta": 3000
+  },
+  {
+    "pasta": "java",
+    "linguagem": "java",
+    "porta": 8081
+  },
+  {
+    "pasta": "python",
+    "linguagem": "python",
+    "porta": 8082
+  },
+  {
+    "pasta": "go",
+    "linguagem": "go",
+    "porta": 8083
+  },
+  {
+    "pasta": "csharp",
+    "linguagem": "csharp",
+    "porta": 8084
+  },
+  {
+    "pasta": "ruby",
+    "linguagem": "ruby",
+    "porta": 8085
+  }
+]

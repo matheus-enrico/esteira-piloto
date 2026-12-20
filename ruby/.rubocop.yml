@@ -1,0 +1,17 @@
+plugins: [rubocop-rails, rubocop-minitest]
+
+AllCops:
+  NewCops: enable
+  Exclude: ["vendor/**/*", "tmp/**/*", "bin/*"]
+
+Layout/LineLength: {Max: 120}
+Metrics/CyclomaticComplexity: {Max: 10}
+Metrics/PerceivedComplexity: {Max: 12}
+Metrics/ParameterLists: {Max: 7}
+Metrics/AbcSize: {Max: 25}
+Metrics/MethodLength: {Max: 25}
+Metrics/ClassLength: {Max: 250}
+Minitest/MultipleAssertions: {Max: 6}
+Style/Documentation: {Enabled: false}
+Style/FrozenStringLiteralComment: {Enabled: false}
+Style/StringLiterals: {EnforcedStyle: double_quotes}

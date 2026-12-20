@@ -1,0 +1,12 @@
+line-length = 120
+
+[lint]
+# Erros comuns, imports, complexidade, armadilhas, exceção engolida e print esquecido.
+select = ["E", "F", "W", "I", "B", "C90", "UP", "SIM", "BLE", "S110", "T20", "RUF", "PLR0913"]
+ignore = ["RUF001", "RUF002", "RUF003"] # acento não é erro
+
+[lint.mccabe]
+max-complexity = 10
+
+[lint.pylint]
+max-args = 7
