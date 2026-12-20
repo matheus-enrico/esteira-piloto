@@ -64,7 +64,8 @@ testa() {
   fi
   if ! xcode 600 build-for-testing -derivedDataPath .resultado/build -enableCodeCoverage YES; then
     echo "FALHOU: $alvo: não compilou"
-    grep -E '^[^ |].*(error|warning): ' "$saida/xcode.log" | grep -v appintentsmetadataprocessor | sed "s#$PWD/##g" | sort -u | head -30
+    grep -E '^[^ |].*(error|warning): ' "$saida/xcode.log" | grep -v appintentsmetadataprocessor | sed "s#$PWD/##g" | sort -u | head -30 |
+      grep . || tail -15 "$saida/xcode.log" # não é erro de código: mostro o que o Xcode disse por último
     return 1
   fi
   if [ -n "$aparelho" ] && ! liga_simulador && ! liga_simulador; then
@@ -97,15 +98,54 @@ testa() {
   # Sem o teste Passeio, o Xcode não roda nada e diz que deu certo.
   [ -n "$(ls "$saida/fotos")" ] || { echo "FALHOU: $alvo: nenhuma foto. O teste TestesDeTela/Passeio.swift precisa existir e fotografar cada tela."; return 1; }
   limite 120 xcrun xccov view --report --json "$saida/r.xcresult" |
-    jq '[.targets[] | select(.name == "App.app") | .files[] | {path, executableLines, coveredLines}]' > "$saida/cobertura.json"
+    jq '[.targets[] | select(.name | endswith(".app")) | .files[] | {path, executableLines, coveredLines}]' > "$saida/cobertura.json"
   echo "$alvo ($nome): compilou e passou nos testes de tela, $((SECONDS - inicio))s"
+}
+
+# Quem já usa o aplicativo não pode perder o que guardou: o arquivo que a versão da main cria tem de abrir nesta.
+abre_dados() { # abre_dados <pasta do aplicativo> <arquivo de dados>
+  local prova
+  prova=$(mktemp -d)
+  mkdir -p "$prova/Sources/Abre" && cp -R "$1/App/Dados/." "$prova/Sources/Abre/" && cp -R "$1/Nucleo" "$prova/Nucleo" || return 1
+  cat > "$prova/Package.swift" <<'FIM'
+// swift-tools-version: 6.2
+import PackageDescription
+let package = Package(
+    name: "Abre", platforms: [.macOS(.v26)], dependencies: [.package(path: "Nucleo")],
+    targets: [.executableTarget(name: "Abre", dependencies: ["Nucleo"], swiftSettings: [.defaultIsolation(MainActor.self)])])
+FIM
+  cat > "$prova/Sources/Abre/Abre.swift" <<'FIM'
+import Foundation
+import SwiftData
+@main enum Abre {
+    static func main() throws {
+        _ = try Dados.abrir(ModelConfiguration(url: URL(filePath: CommandLine.arguments[1]), cloudKitDatabase: .none))
+    }
+}
+FIM
+  limite 300 xcrun swift run --package-path "$prova" Abre "$2" >> "$saida/dados.log" 2>&1
+}
+atualizacao() {
+  local base="origin/${BASE:-main}" antes
+  # Sem dados guardados, ou sem mudança neles, não há o que provar.
+  git cat-file -e "$base:$pasta/App/Dados" 2>/dev/null || return 0
+  ! git diff --quiet "$base" -- "$pasta/App/Dados" || return 0
+  antes=$(mktemp -d)
+  git archive "$base" "$pasta/App/Dados" "$pasta/Nucleo" | tar xf - -C "$antes"
+  abre_dados "$antes/$pasta" "$antes/dados.store" || { echo "FALHOU: não consegui criar os dados da versão da main:"; tail -15 "$saida/dados.log"; return 1; }
+  abre_dados "$pasta" "$antes/dados.store" && { echo "atualização: abre os dados de quem já usa"; return 0; }
+  echo "FALHOU: quem já usa o aplicativo perderia os dados: esta versão não abre os que a versão da main guardou."
+  echo "Campo novo precisa de valor padrão ou ser opcional. Mudança maior pede uma versão nova do esquema, com migração."
+  grep -E 'error: |Error Domain|reason=' "$saida/dados.log" | cut -c1-600 | tail -5
+  return 1
 }
 
 # O aplicativo de Mac para o dono experimentar, só no PR. Montado à parte, porque o que é usado nos testes
 # recebe do Xcode permissão para ler o disco inteiro.
 entrega() {
-  local app="$pasta/.resultado/final/Build/Products/Release/App.app"
+  local app
   xcode 600 build -derivedDataPath .resultado/final -configuration Release || { echo "FALHOU: a versão final não compilou"; tail -5 "$saida/xcode.log"; return 1; }
+  for app in "$pasta"/.resultado/final/Build/Products/Release/*.app; do break; done # o nome é o do aplicativo
   if [[ "$(codesign -d --entitlements - --xml "$app" 2>/dev/null | tr -d ' \n\t')" != *'com.apple.security.app-sandbox</key><true/>'* ]]; then
     echo "FALHOU: no Mac, o aplicativo precisa rodar dentro da própria caixa (App Sandbox)"; return 1
   fi
@@ -182,7 +222,12 @@ na_microvm() {
 alvo=${2:-}
 case $alvo in
   '') na_microvm; exit ;;
-  mac | iphone) rm -rf "$saida"; mkdir -p "$saida"; faz() { testa && if [ "$alvo" = mac ] && [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then entrega; fi; } ;;
+  mac | iphone) rm -rf "$saida"; mkdir -p "$saida"; faz() {
+    testa || return 1
+    [ "$alvo" = mac ] || return 0
+    atualizacao || return 1
+    [ "${GITHUB_EVENT_NAME:-}" != pull_request ] || entrega
+  } ;;
   juntar) faz() { juntar; } ;;
   *) echo "uso: scripts/mac.sh <pasta>"; exit 1 ;;
 esac

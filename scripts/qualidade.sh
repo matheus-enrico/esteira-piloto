@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Catraca de qualidade: a mudança pode melhorar o projeto ou deixar igual, nunca piorar.
-# Compara com a ensaio-dois, medida na hora. Não existe arquivo de referência que alguém possa editar.
-# O porteiro usa a cópia deste script que está na ensaio-dois, e não a do PR.
+# Compara com a main, medida na hora. Não existe arquivo de referência que alguém possa editar.
+# O porteiro usa a cópia deste script que está na main, e não a do PR.
 #
 # Rode depois de scripts/verificar.sh, que mede a cobertura, e com tudo no commit.
 set -uo pipefail
@@ -14,12 +14,12 @@ BOA=9000       # com 90% ou mais, cair não é piorar: num projeto pequeno, uma 
 
 falha() { echo "qualidade: $*" >&2; exit 1; }
 [ -z "$(git status --porcelain --untracked-files=no)" ] || falha "há mudança sem commit"
-base=$(git merge-base "${BASE_REF:-origin/ensaio-dois}" HEAD) || falha "não achei a ensaio-dois"
+base=$(git merge-base "${BASE_REF:-origin/main}" HEAD) || falha "não achei a main"
 [ "$(partes | wc -l)" -gt 0 ] || { echo "O projeto ainda não tem código."; exit 0; }
 
 tmp=$(mktemp -d)
-trap 'git worktree remove --force "$tmp/ensaio-dois" >/dev/null 2>&1; rm -rf "$tmp"' EXIT
-git worktree add -q --detach "$tmp/ensaio-dois" "$base" || falha "não consegui abrir a ensaio-dois"
+trap 'git worktree remove --force "$tmp/main" >/dev/null 2>&1; rm -rf "$tmp"' EXIT
+git worktree add -q --detach "$tmp/main" "$base" || falha "não consegui abrir a main"
 
 # mede <raiz> <pasta> <linguagem> <prefixo>: funções complexas e trechos repetidos
 mede() {
@@ -41,21 +41,21 @@ repetidas() { awk -F, 'NR > 1 { s += $1 * ($3 - 1) } END { print s + 0 }' "$1"; 
 pct() { if [ "$1" = nada ]; then echo "não existia"; else printf '%d,%02d%%' $(($1 / 100)) $(($1 % 100)); fi; }
 maior() { if [ "$1" -gt "$2" ]; then echo 1; else echo 0; fi; }
 
-# A cobertura da ensaio-dois só muda quando a ensaio-dois muda: guardo o resultado.
+# A cobertura da main só muda quando a main muda: guardo o resultado.
 cobertura_da_main() { # <pasta> <linguagem>
   local guardado
   guardado="${XDG_CACHE_HOME:-$HOME/.cache}/esteira/cobertura-$(git rev-parse "$base")-$1"
   if [ ! -s "$guardado" ]; then
     mkdir -p "$(dirname "$guardado")"
-    (cd "$tmp/ensaio-dois" && na_parte "$1" "$2" preparar && bancos_vazios teste "$1" && com_bancos teste "$1" na_parte "$1" "$2" tudo) > "$tmp/ensaio-dois.log" 2>&1 < /dev/null ||
-      { tail -15 "$tmp/ensaio-dois.log" >&2; echo "qualidade: a ensaio-dois não passa nos próprios testes" >&2; return 1; }
-    (cd "$tmp/ensaio-dois" && na_parte "$1" "$2" cobertura) > "$guardado"
+    (cd "$tmp/main" && na_parte "$1" "$2" preparar && bancos_vazios teste "$1" && com_bancos teste "$1" na_parte "$1" "$2" tudo) > "$tmp/main.log" 2>&1 < /dev/null ||
+      { tail -15 "$tmp/main.log" >&2; echo "qualidade: a main não passa nos próprios testes" >&2; return 1; }
+    (cd "$tmp/main" && na_parte "$1" "$2" cobertura) > "$guardado"
   fi
   cat "$guardado"
 }
 
 erros=0 detalhes=
-tabela="| Medida | ensaio-dois | esta mudança | |
+tabela="| Medida | main | esta mudança | |
 |---|---|---|---|"
 linha() { # linha <medida> <antes> <agora> <1 se piorou>
   local marca=ok
@@ -66,10 +66,10 @@ limpa() { sed -E 's/^([^:]+):[0-9]+: *warning: */\1: /; s/ at [^ ]+$//' "$1" | s
 
 while IFS=$'\t' read -r pasta linguagem _ <&3; do
   existia=
-  if [ -f "$tmp/ensaio-dois/partes.json" ] && grep -qxF "$pasta"$'\t'"$linguagem" < <(partes "$tmp/ensaio-dois/partes.json" | cut -f1,2); then existia=sim; fi
+  if [ -f "$tmp/main/partes.json" ] && grep -qxF "$pasta"$'\t'"$linguagem" < <(partes "$tmp/main/partes.json" | cut -f1,2); then existia=sim; fi
 
   mede "$PWD" "$pasta" "$linguagem" agora
-  mede "$tmp/ensaio-dois" "$pasta" "$linguagem" antes
+  mede "$tmp/main" "$pasta" "$linguagem" antes
 
   a=$(conta "$tmp/antes.complexas") b=$(conta "$tmp/agora.complexas")
   linha "$pasta: funções complexas demais" "$a" "$b" "$(maior "$b" "$a")"
