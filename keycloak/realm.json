@@ -34,9 +34,44 @@
           }
         }
       ]
+    },
+    {
+      "name": "contas:ler",
+      "description": "Ver as próprias contas e o saldo delas",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true" }
     }
   ],
-  "clients": [],
+  "clients": [
+    {
+      "clientId": "banco",
+      "name": "Servidor MCP do banco",
+      "enabled": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["basic", "profile"],
+      "attributes": { "resource_url": "${URL_BANCO}/mcp" }
+    },
+    {
+      "clientId": "testes",
+      "name": "Testes e evals: pega token sem abrir tela",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "defaultClientScopes": ["basic", "profile"],
+      "optionalClientScopes": ["contas:ler"],
+      "protocolMappers": [
+        {
+          "name": "aud do banco",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "banco", "access.token.claim": "true" }
+        }
+      ]
+    }
+  ],
   "users": [
     {
       "username": "ana",
