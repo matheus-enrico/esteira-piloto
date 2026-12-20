@@ -7,7 +7,7 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 
 MINIMO=8000 # 80% das linhas, combinado na seção 8 do SPEC
 # Comentário que manda a ferramenta ignorar um trecho esconde o problema em vez de resolver.
-SILENCIA='eslint-disable|@ts-(ignore|nocheck|expect-error)|# *noqa|type: *ignore|//nolint|pragma warning disable|SuppressMessage|SuppressWarnings\("PMD|NOPMD|rubocop: *(disable|todo)|lizard forgive|CPD-OFF|nosemgrep|(c8|v8|istanbul) ignore|pragma: no cover|:nocov:|ExcludeFromCodeCoverage'
+SILENCIA='eslint-disable|@ts-(ignore|nocheck|expect-error)|# *noqa|type: *ignore|//nolint|pragma warning disable|SuppressMessage|SuppressWarnings\("PMD|NOPMD|rubocop: *(disable|todo)|lizard forgive|CPD-OFF|nosemgrep|(c8|v8|istanbul) ignore|pragma: no cover|:nocov:|ExcludeFromCodeCoverage|swiftlint:disable|swift-format-ignore'
 erros=0 vistas=0
 
 while IFS=$'\t' read -r pasta linguagem _; do
@@ -29,8 +29,9 @@ while IFS=$'\t' read -r pasta linguagem _; do
   fi
   printf '%s (%s): testes ok, cobertura de %d,%02d%%, %ds\n' "$pasta" "$linguagem" $((total / 100)) $((total % 100)) $((SECONDS - inicio))
   if [ "$total" -lt $MINIMO ]; then
-    echo "FALHOU: $pasta: a cobertura mínima é $((MINIMO / 100))%."; erros=1
+    echo "FALHOU: $pasta: a cobertura mínima é $((MINIMO / 100))%."; erros=1; continue
   fi
+  [ -n "${SEM_MAC:-}" ] || na_parte "$pasta" "$linguagem" telas < /dev/null || erros=1
 done < <(partes)
 
 if [ $vistas -eq 0 ]; then

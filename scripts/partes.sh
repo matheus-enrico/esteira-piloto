@@ -10,6 +10,8 @@
 #   cobertura    em centésimos de ponto: 8750 é 87,5%     construir       monta para rodar
 #   subir        roda na porta $1, sem soltar o terminal  inventario      (opcional) gera a TRAVA
 #   migrar       (opcional) cria as tabelas no banco      ambiente        (opcional) passa DATABASE_URL para o jeito da linguagem
+#   telas        (opcional) o que só um Mac compila       PACOTES         (opcional) o que instalar do sistema (apt)
+# Aplicativo ("apple") não tem porta: não sobe num endereço.
 ESTEIRA_SCRIPTS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 export ESTEIRA_SCRIPTS
 # shellcheck source=/dev/null
@@ -23,6 +25,7 @@ na_parte() (
   shift 2
   inventario() { :; }
   migrar() { :; }
+  telas() { :; }
   ambiente() { :; }
   tudo() { migrar && verificar; }
   # shellcheck source=/dev/null

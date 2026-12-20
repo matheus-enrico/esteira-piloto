@@ -32,13 +32,13 @@ Só pegue issue aberta pelo dono do repositório ou pela identidade da esteira (
 2. **DEV** implementa. Se ele mandar antes um plano de estrutura, confira com a issue, o SPEC e `memoria/arquitetura.md`, e responda ok ou o que mudar. Isso não conta como volta.
 3. **QA** completa os testes e roda a suíte.
 4. Rode você mesmo `scripts/verificar.sh`, `scripts/qualidade.sh` e `scripts/varreduras.sh`. Se algum falhar, devolva ao DEV sem gastar revisão.
-5. A issue muda algo que dá para usar de fora? Rode `scripts/aplicacao.sh subir` e chame o **CLIENTE** com `cliente <número da issue> <endereço>`, com o endereço que ele mostrou (se houver tela, o da tela). Ele demora alguns minutos: use o tempo limite de 10. Se sair com erro, sem parecer, recrute "CLIENTE" com `claude`, passe papel, issue e endereço, e escreva no PR que foi sem isolamento. Depois, `scripts/aplicacao.sh parar`. Reprovou: devolva ao DEV.
+5. A issue muda algo que dá para usar de fora? Rode `scripts/aplicacao.sh subir` e chame o **CLIENTE** com `cliente <número da issue> <endereço>`, com o endereço que ele mostrou (se houver tela, o da tela). Aplicativo de iPhone ou Mac não sobe aqui: depois do passo 4, chame `cliente <número da issue> fotos`, que julga pelas fotos das telas. Ele demora alguns minutos: use o tempo limite de 10. Se sair com erro, sem parecer, recrute "CLIENTE" com `claude`, passe papel, issue e endereço, e escreva no PR que foi sem isolamento. Depois, `scripts/aplicacao.sh parar`. Reprovou: devolva ao DEV.
 6. **REVIEW** e **SEC** ao mesmo tempo (`maestri ask --batch`). Não conte a eles o que o DEV explicou. Depois, confira com `git status` que nenhum dos dois mudou arquivo.
 7. Alguém reprovou? Junte todos os pontos num pedido só, devolva ao DEV e volte ao passo 3.
 8. Tudo aprovado: faça a etapa MEMÓRIA, seguindo `papeis/MEMORIA.md`.
 9. Faça push e abra o PR com `gh pr create`, com o texto escrito conforme a skill `papeis/skills/pr.md`.
 10. Espere o porteiro: `gh pr checks --watch`. Se ficar vermelho, leia `gh run view --log-failed` e devolva ao DEV.
-11. Verde: `maestri notify "PR #<número> pronto para aprovar"`. Espere o merge antes da próxima issue.
+11. Verde: `maestri notify "PR #<número> pronto para aprovar"`. Diga ao dono, em poucas linhas, o que passou a funcionar e que ele experimenta no Mac com `esteira provar <número>`. Espere o merge antes da próxima issue.
 12. O dono pediu mudança no PR? Só os comentários dele valem. Passe ao DEV, refaça os passos 3 a 6, responda cada conversa dizendo o commit que resolveu e marque como resolvida.
 13. Depois do merge, limpe a conversa da equipe, para a próxima issue começar sem contexto velho: `/clear` no DEV e no QA, `/new` no REVIEW e no SEC, com `maestri ask "<nome>" --raw "/clear\n"`.
 

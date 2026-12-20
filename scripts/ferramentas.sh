@@ -28,11 +28,18 @@ baixa() { # baixa <sha256> <endereço> <arquivo>
 }
 
 # O Java vem sempre: o PMD, que acha trecho repetido em qualquer linguagem, precisa dele.
-lista=("java@$JAVA")
+lista=("java@$JAVA") faltam=()
 while IFS=$'\t' read -r _ linguagem _; do
   read -ra novas <<< "$(na_parte . "$linguagem" valor FERRAMENTAS)"
   lista+=("${novas[@]}")
+  for pacote in $(na_parte . "$linguagem" valor PACOTES); do dpkg -s "$pacote" >/dev/null 2>&1 || faltam+=("$pacote"); done
 done < <(partes)
+if [ ${#faltam[@]} -gt 0 ]; then
+  raiz=() # na máquina do porteiro, quem roda isto não é o root
+  [ "$(id -u)" = 0 ] || raiz=(sudo)
+  "${raiz[@]}" apt-get update -qq
+  "${raiz[@]}" apt-get -o DPkg::Lock::Timeout=180 install -y -qq --no-install-recommends "${faltam[@]}" >/dev/null
+fi
 mise use --global --pin "${lista[@]}"
 
 [ -x "$DESTINO/pmd-bin-$PMD/bin/pmd" ] || {

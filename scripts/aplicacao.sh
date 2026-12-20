@@ -28,10 +28,12 @@ subir() {
   parar
   local pasta linguagem porta pid nome
   while IFS=$'\t' read -r pasta _ porta; do
+    [ -n "$porta" ] || continue # aplicativo não sobe num endereço
     nome=$(tr '[:lower:]-' '[:upper:]_' <<< "$pasta")
     export "URL_$nome=http://localhost:$((porta + DESLOCA))"
   done < <(partes)
   while IFS=$'\t' read -r pasta linguagem porta; do
+    [ -n "$porta" ] || continue
     porta=$((porta + DESLOCA))
     ! curl -s --noproxy '*' -o /dev/null -m 2 "http://localhost:$porta/" || { echo "A porta $porta já está em uso." >&2; parar; return 1; }
     passo "$pasta: baixar dependências" na_parte "$pasta" "$linguagem" preparar < /dev/null || { parar; return 1; }

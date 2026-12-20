@@ -35,7 +35,7 @@ echo "Código perigoso (Semgrep)"
 # shellcheck disable=SC2086 # são opções separadas por espaço
 semgrep scan --error --quiet --metrics=off --disable-nosem --no-git-ignore $regras_fora \
   --config p/security-audit --config p/owasp-top-ten --config p/java --config p/typescript --config p/react \
-  --config p/nextjs --config p/python --config p/golang --config p/csharp --config p/ruby . || erros=1
+  --config p/nextjs --config p/python --config p/golang --config p/csharp --config p/ruby --config p/swift . || erros=1
 
 echo "Dependências vulneráveis (OSV-Scanner)"
 while IFS=$'\t' read -r pasta linguagem _ <&3; do
