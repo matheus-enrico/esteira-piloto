@@ -64,7 +64,8 @@ testa() {
   fi
   if ! xcode 600 build-for-testing -derivedDataPath .resultado/build -enableCodeCoverage YES; then
     echo "FALHOU: $alvo: não compilou"
-    grep -E '^[^ |].*(error|warning): ' "$saida/xcode.log" | grep -v appintentsmetadataprocessor | sed "s#$PWD/##g" | sort -u | head -30
+    grep -E '^[^ |].*(error|warning): ' "$saida/xcode.log" | grep -v appintentsmetadataprocessor | sed "s#$PWD/##g" | sort -u | head -30 |
+      grep . || tail -15 "$saida/xcode.log" # não é erro de código: mostro o que o Xcode disse por último
     return 1
   fi
   if [ -n "$aparelho" ] && ! liga_simulador && ! liga_simulador; then
@@ -97,15 +98,70 @@ testa() {
   # Sem o teste Passeio, o Xcode não roda nada e diz que deu certo.
   [ -n "$(ls "$saida/fotos")" ] || { echo "FALHOU: $alvo: nenhuma foto. O teste TestesDeTela/Passeio.swift precisa existir e fotografar cada tela."; return 1; }
   limite 120 xcrun xccov view --report --json "$saida/r.xcresult" |
-    jq '[.targets[] | select(.name == "App.app") | .files[] | {path, executableLines, coveredLines}]' > "$saida/cobertura.json"
+    jq '[.targets[] | select(.name | endswith(".app")) | .files[] | {path, executableLines, coveredLines}]' > "$saida/cobertura.json"
   echo "$alvo ($nome): compilou e passou nos testes de tela, $((SECONDS - inicio))s"
+}
+
+# Quem já usa o aplicativo não pode perder o que guardou: o que a versão da main guardou tem de abrir nesta.
+dados() { # dados criar | abrir <pasta do aplicativo> <arquivo de dados>: compila só App/Dados e o Nucleo
+  local prova
+  prova=$(mktemp -d)
+  mkdir -p "$prova/Sources/Abre" && cp -R "$2/App/Dados/." "$prova/Sources/Abre/" && cp -R "$2/Nucleo" "$prova/Nucleo" || return 1
+  cat > "$prova/Package.swift" <<'FIM'
+// swift-tools-version: 6.2
+import PackageDescription
+let package = Package(
+    name: "Abre", platforms: [.macOS(.v26)], dependencies: [.package(path: "Nucleo")],
+    targets: [.executableTarget(name: "Abre", dependencies: ["Nucleo"], swiftSettings: [.defaultIsolation(MainActor.self)])])
+FIM
+  cat > "$prova/Sources/Abre/Abre.swift" <<'FIM'
+import Foundation
+import SwiftData
+@main enum Abre {
+    static func main() throws {
+        let arquivo = URL(filePath: CommandLine.arguments[2])
+        let contexto = ModelContext(try Dados.abrir(ModelConfiguration(url: arquivo, cloudKitDatabase: .none)))
+        guard CommandLine.arguments[1] == "criar" else { return }
+        Dados.exemplo(contexto)
+        try contexto.save()
+    }
+}
+FIM
+  limite 300 xcrun swift run --package-path "$prova" Abre "$1" "$3" > "$saida/dados.log" 2>&1
+}
+modelos() { sqlite3 "$1" "select Z_NAME from Z_PRIMARYKEY where Z_ENT < 16000 and Z_SUPER = 0 and Z_MAX $2 0 order by 1"; } # = sem registro, > com
+motivo() { { grep -E 'error: |reason=' "$saida/dados.log" || tail -5 "$saida/dados.log"; } | sed -E 's#^/[^ ]*/Sources/Abre/#App/Dados/#; s/.*(reason=[^,}]*).*/\1/' | sort -u | cut -c1-400 | head -8; }
+atualizacao() {
+  local base novo antes tinha falta
+  base=$(git merge-base HEAD "origin/${BASE:-main}") || return 1 # o que a main ganhou depois não é desta tarefa
+  novo=$(mktemp -d) antes=$(mktemp -d)
+  git archive "$base" "$pasta" 2>/dev/null | tar xf - -C "$antes" 2>/dev/null
+  [ -d "$pasta/App/Dados" ] || [ -d "$antes/$pasta/App/Dados" ] || return 0
+  ! git diff --quiet "$base" -- "$pasta/App/Dados" "$pasta/Nucleo/Sources" || return 0
+  # O exemplo desta versão é o que vai provar a próxima.
+  dados criar "$pasta" "$novo/dados.store" || { echo "FALHOU: App/Dados precisa compilar só com o Nucleo e ter Dados.abrir e Dados.exemplo:"; motivo; return 1; }
+  falta=$(modelos "$novo/dados.store" = | xargs)
+  [ -z "$falta" ] || { echo "FALHOU: Dados.exemplo precisa guardar um de cada modelo. Falta: $falta"; return 1; }
+  [ -d "$antes/$pasta/App/Dados" ] || return 0
+  dados criar "$antes/$pasta" "$antes/dados.store" || { echo "FALHOU: não consegui criar os dados da versão da main:"; motivo; return 1; }
+  tinha=$(modelos "$antes/dados.store" ">")
+  if ! dados abrir "$pasta" "$antes/dados.store"; then
+    echo "FALHOU: quem já usa o aplicativo perderia o que guardou: esta versão não abre os dados da versão da main."
+    echo "Campo novo precisa ser opcional ou ter valor padrão. Mudança maior pede uma versão nova do esquema, com migração."
+    motivo; return 1
+  fi
+  # Apagar tudo e começar de novo também "abre".
+  falta=$(comm -12 <(echo "$tinha") <(modelos "$antes/dados.store" =) | xargs)
+  [ -z "$falta" ] || { echo "FALHOU: ao abrir, esta versão apaga o que a pessoa já tinha guardado: $falta"; return 1; }
+  echo "atualização: abre os dados de quem já usa"
 }
 
 # O aplicativo de Mac para o dono experimentar, só no PR. Montado à parte, porque o que é usado nos testes
 # recebe do Xcode permissão para ler o disco inteiro.
 entrega() {
-  local app="$pasta/.resultado/final/Build/Products/Release/App.app"
+  local app
   xcode 600 build -derivedDataPath .resultado/final -configuration Release || { echo "FALHOU: a versão final não compilou"; tail -5 "$saida/xcode.log"; return 1; }
+  for app in "$pasta"/.resultado/final/Build/Products/Release/*.app; do break; done # o nome é o do aplicativo
   if [[ "$(codesign -d --entitlements - --xml "$app" 2>/dev/null | tr -d ' \n\t')" != *'com.apple.security.app-sandbox</key><true/>'* ]]; then
     echo "FALHOU: no Mac, o aplicativo precisa rodar dentro da própria caixa (App Sandbox)"; return 1
   fi
@@ -182,7 +238,12 @@ na_microvm() {
 alvo=${2:-}
 case $alvo in
   '') na_microvm; exit ;;
-  mac | iphone) rm -rf "$saida"; mkdir -p "$saida"; faz() { testa && if [ "$alvo" = mac ] && [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then entrega; fi; } ;;
+  mac | iphone) rm -rf "$saida"; mkdir -p "$saida"; faz() {
+    testa || return 1
+    [ "$alvo" = mac ] || return 0
+    atualizacao || return 1
+    [ "${GITHUB_EVENT_NAME:-}" != pull_request ] || entrega
+  } ;;
   juntar) faz() { juntar; } ;;
   *) echo "uso: scripts/mac.sh <pasta>"; exit 1 ;;
 esac
