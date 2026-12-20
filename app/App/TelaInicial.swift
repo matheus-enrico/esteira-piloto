@@ -45,7 +45,7 @@ struct TelaInicial: View {
                 Spacer()
                 Text(lista.total).accessibilityIdentifier("total")
             }
-            .font(.headline)
+            .font(.title3.bold())
         }
     }
 
@@ -61,11 +61,11 @@ struct TelaInicial: View {
     @ViewBuilder
     private func campo(_ nome: String, texto: Binding<String>, aviso: String?) -> some View {
         VStack(alignment: .leading) {
-            // O leitor de tela já lê o nome no próprio campo.
             Text(nome).accessibilityHidden(true)
-            TextField(nome, text: texto, prompt: Text(verbatim: ""))
+            // Com o nome no próprio campo, o Mac o lê duas vezes; sem accessibilityLabel, o iPhone não o lê.
+            TextField(text: texto) { EmptyView() }
                 .labelsHidden()
-                .accessibilityIdentifier(nome)
+                .accessibilityLabel(nome)
                 .textFieldStyle(.roundedBorder)
                 .autocorrectionDisabled()
                 .focused($digitando)
@@ -92,6 +92,7 @@ private struct LinhaDoGasto: View {
                 Text(Reais.texto(centavos: Decimal(gasto.centavos))).accessibilityIdentifier("valor do gasto")
             }
         }
+        .font(.headline)
     }
 }
 
@@ -109,5 +110,5 @@ private struct Aviso: View {
 }
 
 #Preview {
-    TelaInicial(lista: ListaDeGastos(guarda: GuardaDeGastosNoAparelho(.memoria)))
+    TelaInicial(lista: ListaDeGastos(guarda: GuardaDeGastosNoAparelho(teste: "previa")))
 }
