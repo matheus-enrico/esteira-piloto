@@ -50,6 +50,8 @@ testa() {
   # A máquina às vezes engasga: teste que falhou tem uma segunda chance.
   xcode test-without-building -derivedDataPath .resultado/build -enableCodeCoverage YES -resultBundlePath "$saida/r.xcresult" \
     -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled YES -default-test-execution-time-allowance 180 || saiu=1
+  # Ligado, o simulador ocupa tanto a máquina que o GitHub não consegue nem encerrar o trabalho.
+  if [ -n "$aparelho" ]; then limite 120 xcrun simctl shutdown "$aparelho" >> "$saida/xcode.log" 2>&1; fi
 
   # Cada foto fica com o nome que o teste escolheu.
   limite 120 xcrun xcresulttool export attachments --path "$saida/r.xcresult" --output-path "$anexos" >> "$saida/xcode.log" 2>&1
