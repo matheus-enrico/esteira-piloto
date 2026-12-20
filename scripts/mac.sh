@@ -136,7 +136,7 @@ motivo() {
 }
 atualizacao() {
   local base novo antes tinha falta
-  base=$(git merge-base HEAD "origin/${BASE:-main}") || return 1 # o que a main ganhou depois não é desta tarefa
+  base=$(git merge-base HEAD "origin/${BASE:-ensaio-dois}") || return 1 # o que a main ganhou depois não é desta tarefa
   novo=$(mktemp -d) antes=$(mktemp -d)
   git archive "$base" "$pasta" 2>/dev/null | tar xf - -C "$antes" 2>/dev/null
   [ -d "$pasta/App/Dados" ] || [ -d "$antes/$pasta/App/Dados" ] || return 0

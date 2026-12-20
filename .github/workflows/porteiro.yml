@@ -48,7 +48,9 @@ jobs:
             grep -qvE '^(docs/|memoria/|papeis/|[^/]+\.md$)' <<< "$arquivos" || codigo=nao
           fi
           echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
-          if [ $codigo = sim ] && jq -e 'any(.[]; .linguagem == "apple")' partes.json >/dev/null; then echo "apple=sim" >> "$GITHUB_OUTPUT"; fi
+          # Os Macs são lentos e, em repositório privado, pagos: só quando o PR mexe no aplicativo ou na esteira.
+          app=$(jq -r '[.[] | select(.linguagem == "apple") | .pasta][0] // empty' partes.json)
+          if [ $codigo = sim ] && [ -n "$app" ] && { [ -z "$BASE" ] || grep -qE "^($app/|partes\.json$|scripts/|\.github/)" <<< "$arquivos"; }; then echo "apple=sim" >> "$GITHUB_OUTPUT"; fi
 
       - name: Usar os scripts e as regras da ensaio-dois
         if: steps.pr.outputs.codigo == 'sim'
