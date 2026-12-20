@@ -10,7 +10,7 @@ if [ -n "$(git status --porcelain)" ]; then
   echo "Há mudança sem commit. As varreduras olham só o que está no commit."
   exit 1
 fi
-base=$(git merge-base origin/ensaio-dois HEAD) || exit 1
+base=$(git merge-base origin/main HEAD) || exit 1
 
 # As exceções que o dono abriu no porteiro valem aqui também.
 porteiro=.github/workflows/porteiro.yml
@@ -21,7 +21,7 @@ regras_fora=$(grep -oE -- '--exclude-rule[ =][^ ]+' "$porteiro" | tr '\n' ' ')
 # Numa cópia limpa: só com o que vai para o PR e sem os arquivos que silenciam os scanners.
 copia=$(mktemp -d)
 trap 'rm -rf "$copia"' EXIT
-git -c advice.detachedHead=false -c init.defaultBranch=ensaio-dois clone -q --shared . "$copia/projeto" && cd "$copia/projeto" || exit 1
+git -c advice.detachedHead=false -c init.defaultBranch=main clone -q --shared . "$copia/projeto" && cd "$copia/projeto" || exit 1
 find . \( -name .semgrepignore -o -name .gitleaksignore -o -name .gitleaks.toml \) -delete
 
 erros=0
