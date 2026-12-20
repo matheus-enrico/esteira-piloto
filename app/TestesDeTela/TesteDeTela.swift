@@ -68,13 +68,23 @@ class TesteDeTela: XCTestCase {
 
     /// Contraste, texto cortado, botão pequeno demais ou sem nome para quem usa leitor de tela.
     func conferirAcessibilidade() throws {
+        let problemas: [String]
+        // Num iPhone lento, às vezes a conferência estoura o prazo dela mesma.
+        do { problemas = try problemasDeAcessibilidade() } catch { problemas = try problemasDeAcessibilidade() }
+        XCTAssertTrue(problemas.isEmpty, "problemas de acessibilidade\n" + problemas.joined(separator: "\n"))
+    }
+
+    private func problemasDeAcessibilidade() throws -> [String] {
         // O sistema põe caixas sem nome em volta do conteúdo. Só conta o que a pessoa lê ou toca.
         let caixas: [XCUIElement.ElementType] = [
-            .application, .window, .group, .other, .scrollView, .table, .collectionView, .touchBar, .menuBar,
+            .application, .window, .group, .other, .scrollView, .table, .collectionView, .menuBar,
         ]
+        let touchBar = app.touchBars.allElementsBoundByIndex.map(\.frame)  // o que há nela também é do sistema
         var problemas: [String] = []
         try app.performAccessibilityAudit { problema in
-            guard let elemento = problema.element, !caixas.contains(elemento.elementType) else { return true }
+            guard let elemento = problema.element, !caixas.contains(elemento.elementType),
+                !touchBar.contains(where: elemento.frame.intersects)
+            else { return true }
             // "Nearly passed" é o cinza do próprio sistema. "Partially unsupported" é o item de uma lista que saiu
             // da tela quando a conferência aumentou a letra. Letra de tamanho fixo vem como "unsupported".
             let tolerados = ["nearly passed", "partially unsupported"]
@@ -84,6 +94,6 @@ class TesteDeTela: XCTestCase {
             problemas.append("- \(problema.compactDescription): \(nome), em \(elemento.frame)")
             return true
         }
-        XCTAssertTrue(problemas.isEmpty, "problemas de acessibilidade\n" + problemas.joined(separator: "\n"))
+        return problemas
     }
 }
