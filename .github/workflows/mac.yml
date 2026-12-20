@@ -1,0 +1,108 @@
+name: Mac
+
+# Só para projeto com uma parte "apple". Tela de aplicativo só compila num Mac, e a microVM dos agentes é
+# Linux: enquanto trabalham, eles mandam o código para cá (scripts/mac.sh). O porteiro também usa.
+# Em repositório público é grátis. Em privado, cada minuto de Mac custa cerca de US$ 0,06.
+
+on:
+  push:
+    branches: ['mac/**']
+  workflow_call:
+    inputs:
+      base: # a branch que tem as regras que valem; vazio quando quem manda é o dono
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# Os agentes mandam uma versão de cada vez: a nova cancela a que ainda estava no iPhone.
+concurrency:
+  group: mac-${{ github.event_name == 'push' && 'agentes' || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  aparelho:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { alvo: mac, maquina: xcode-27 }
+          # Na máquina do Xcode 27, o simulador travou em quase metade das vezes (dezembro de 2026). Nesta, nenhuma.
+          - { alvo: iphone, maquina: macos-26 }
+    name: ${{ matrix.alvo }}
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compilar e testar as telas
+        timeout-minutes: 30
+        env:
+          BASE: ${{ inputs.base }}
+          ALVO: ${{ matrix.alvo }}
+        run: |
+          pasta=$(jq -r '[.[] | select(.linguagem == "apple") | .pasta][0]' partes.json)
+          echo "PASTA=$pasta" >> "$GITHUB_ENV"
+          mac="$RUNNER_TEMP/mac.sh"
+          cp scripts/mac.sh "$mac"
+          # PR de agente é julgado pelo que já está na ensaio-dois.
+          apoio="$pasta/TestesDeTela/TesteDeTela.swift"
+          if [ -n "$BASE" ]; then
+            if git cat-file -e "origin/$BASE:scripts/mac.sh" 2>/dev/null; then git show "origin/$BASE:scripts/mac.sh" > "$mac"; fi
+            if git cat-file -e "origin/$BASE:$apoio" 2>/dev/null; then git checkout -q "origin/$BASE" -- "$apoio"; fi
+          fi
+          sudo mdutil -a -i off > /dev/null || true # a busca do macOS disputa a máquina com o simulador
+          bash "$mac" "$pasta" "$ALVO"
+      - name: Guardar o resultado
+        if: always()
+        timeout-minutes: 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: telas-${{ matrix.alvo }}
+          path: |
+            ${{ env.PASTA }}/.resultado/resumo.txt
+            ${{ env.PASTA }}/.resultado/cobertura.json
+            ${{ env.PASTA }}/.resultado/xcode.log
+            ${{ env.PASTA }}/.resultado/App-mac.zip
+            ${{ env.PASTA }}/.resultado/fotos/
+          include-hidden-files: true
+          retention-days: 1
+
+  juntar:
+    needs: aparelho
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: telas-*
+          path: trazido
+      - name: Juntar iPhone e Mac
+        env:
+          BASE: ${{ inputs.base }}
+        run: |
+          pasta=$(jq -r '[.[] | select(.linguagem == "apple") | .pasta][0]' partes.json)
+          echo "PASTA=$pasta" >> "$GITHUB_ENV"
+          mkdir -p "$pasta/.resultado" && mv trazido/* "$pasta/.resultado/"
+          mac="$RUNNER_TEMP/mac.sh"
+          cp scripts/mac.sh "$mac"
+          if [ -n "$BASE" ] && git cat-file -e "origin/$BASE:scripts/mac.sh" 2>/dev/null; then git show "origin/$BASE:scripts/mac.sh" > "$mac"; fi
+          bash "$mac" "$pasta" juntar
+      - name: Guardar as fotos e o aplicativo
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: telas
+          path: |
+            ${{ env.PASTA }}/.resultado/
+            !${{ env.PASTA }}/.resultado/telas-*
+          include-hidden-files: true
+          retention-days: 14
