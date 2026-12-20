@@ -9,7 +9,7 @@ name: Porteiro
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, neutro]
   workflow_dispatch:
 
 permissions:
@@ -47,59 +47,48 @@ jobs:
           fi
           echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - name: Usar os scripts e as regras da main
         if: steps.pr.outputs.codigo == 'sim'
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-
-      - name: Usar as regras de arquitetura da main
-        if: steps.pr.outputs.codigo == 'sim' && github.event.pull_request.user.type == 'Bot'
         env:
           BASE: ${{ github.base_ref }}
+          AUTOR: ${{ github.event.pull_request.user.type }}
         run: |
-          # Um agente pode propor mudança nestas regras, mas é julgado pelas que já valem.
-          git ls-tree -r --name-only "origin/$BASE" | { grep '/ArquiteturaTests\.java$' || true; } |
-            xargs -r git checkout "origin/$BASE" --
+          # Um agente pode propor mudança nas regras, mas é julgado pelas que já valem. Do PR só vem
+          # o que a main ainda não tem, como uma linguagem nova.
+          cp -R scripts "$RUNNER_TEMP/scripts"
+          if [ -n "$BASE" ]; then git archive "origin/$BASE" scripts | tar x -C "$RUNNER_TEMP"; fi
+          echo "SCRIPTS=$RUNNER_TEMP/scripts" >> "$GITHUB_ENV"
+          [ "$AUTOR" = Bot ] || exit 0
+          source "$RUNNER_TEMP/scripts/partes.sh"
+          while IFS=$'\t' read -r pasta linguagem _; do
+            for regra in $(na_parte . "$linguagem" valor PROTEGIDOS); do
+              if git cat-file -e "origin/$BASE:$pasta/$regra" 2>/dev/null; then
+                git checkout -q "origin/$BASE" -- "$pasta/$regra"
+              fi
+            done
+          done < <(partes)
 
-      - name: Compilar, testar e medir cobertura
+      - name: Instalar as linguagens do projeto
         if: steps.pr.outputs.codigo == 'sim'
-        # O mvn do GitHub, e não o ./mvnw do repositório, que um agente poderia alterar.
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # só para o limite de downloads do GitHub
         run: |
-          mvn -B -ntp verify
-          total=$(find target -path '*-reports/TEST-*.xml' -exec cat {} + | grep -c '<testcase ' || true)
-          echo "$total testes rodaram."
-          if [ "$total" -eq 0 ]; then
-            echo "::error::Nenhum teste rodou. Veja se o pom.xml está pulando os testes."
-            exit 1
-          fi
+          export DESTINO="$RUNNER_TEMP/ferramentas"
+          bash "$SCRIPTS/ferramentas.sh"
+          { echo "MISE_DATA_DIR=$DESTINO/mise"; echo "MISE_GLOBAL_CONFIG_FILE=$DESTINO/mise.toml"; } >> "$GITHUB_ENV"
+          { echo "$DESTINO/mise/shims"; echo "$DESTINO/bin"; } >> "$GITHUB_PATH"
+
+      - name: Conferir regras, testes e cobertura
+        if: steps.pr.outputs.codigo == 'sim'
+        run: bash "$SCRIPTS/verificar.sh"
 
       - name: Comparar a qualidade com a main
         if: steps.pr.outputs.codigo == 'sim' && github.event_name == 'pull_request'
         env:
-          BASE: ${{ github.base_ref }}
-          VERSAO: 7.30.0
-          SHA256: 14fbf34dbcb51e895e27c33898cd6d7e9d028b1cc22ae23a5e8b100f7538446e
-          MVN: mvn
+          BASE_REF: origin/${{ github.base_ref }}
         run: |
           git reset -q --hard
-          curl -sSfL -o "$RUNNER_TEMP/pmd.zip" "https://github.com/pmd/pmd/releases/download/pmd_releases/$VERSAO/pmd-dist-$VERSAO-bin.zip"
-          echo "$SHA256  $RUNNER_TEMP/pmd.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/pmd.zip" -d "$RUNNER_TEMP"
-          export PATH="$RUNNER_TEMP/pmd-bin-$VERSAO/bin:$PATH" BASE_REF="origin/$BASE" REGRAS="$RUNNER_TEMP/regras-pmd.xml"
-          for arquivo in qualidade.sh regras-pmd.xml; do
-            # A cópia do PR só vale no PR que cria o arquivo.
-            git show "origin/$BASE:scripts/$arquivo" > "$RUNNER_TEMP/$arquivo" 2>/dev/null ||
-              cp "scripts/$arquivo" "$RUNNER_TEMP/$arquivo"
-          done
-          saida=0
-          bash "$RUNNER_TEMP/qualidade.sh" > "$RUNNER_TEMP/qualidade.txt" 2>&1 || saida=$?
-          cat "$RUNNER_TEMP/qualidade.txt"
-          if [ $saida -ne 0 ]; then
-            echo "::error::A qualidade piorou em relação à main. A tabela acima diz em quê."
-            exit 1
-          fi
+          bash "$SCRIPTS/qualidade.sh"
 
       - name: Procurar dependências vulneráveis (OSV-Scanner)
         if: ${{ !cancelled() && steps.pr.outputs.codigo == 'sim' }}
@@ -109,40 +98,37 @@ jobs:
           # Exceções, separadas por espaço. Ex.: "GHSA-aaaa-bbbb-cccc"
           EXCECOES: ''
         run: |
-          # O scanner lê a lista que o Maven resolveu. Lendo só o pom.xml ele não veria quase
-          # nada: no Spring Boot as versões vêm do pom pai.
-          mvn -B -ntp -q org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom -DoutputFormat=json -DoutputName=bom
-          cd "$RUNNER_TEMP"
-          curl -sSfL -o osv-scanner "https://github.com/google/osv-scanner/releases/download/v$VERSAO/osv-scanner_linux_amd64"
-          echo "$SHA256  osv-scanner" | sha256sum -c -
-          chmod +x osv-scanner
-          cp "$GITHUB_WORKSPACE/target/bom.json" .
+          osv="$RUNNER_TEMP/osv-scanner"
+          curl -sSfL -o "$osv" "https://github.com/google/osv-scanner/releases/download/v$VERSAO/osv-scanner_linux_amd64"
+          echo "$SHA256  $osv" | sha256sum -c -
+          chmod +x "$osv"
+          source "$SCRIPTS/partes.sh"
+          erros=0
+          while IFS=$'\t' read -r pasta linguagem _ <&3; do
+            na_parte "$pasta" "$linguagem" inventario < /dev/null
+            # Saída 1 quer dizer "achei vulnerabilidade", e quem decide é a regra abaixo.
+            # 128: o arquivo foi lido e não tem dependência nenhuma, normal num projeto novo.
+            saida=0
+            "$osv" scan source --lockfile "$pasta/$(na_parte . "$linguagem" valor TRAVA)" --all-packages --format json > "$RUNNER_TEMP/osv.json" || saida=$?
+            if [ "$saida" -eq 128 ]; then echo "$pasta: sem dependências."; continue; fi
+            if [ "$saida" -gt 1 ]; then
+              echo "::error::$pasta: o OSV-Scanner falhou (saída $saida)."; erros=1; continue
+            fi
+            echo "$pasta: $(jq '[.results[]?.packages[]?] | length' "$RUNNER_TEMP/osv.json") dependências conferidas."
 
-          # Saída 1 quer dizer "achei vulnerabilidade", e quem decide é a regra abaixo.
-          saida=0
-          ./osv-scanner scan source --lockfile bom.json --all-packages --format json > osv.json || saida=$?
-          if [ "$saida" -gt 1 ]; then
-            echo "::error::O OSV-Scanner falhou (saída $saida)."
-            exit 1
-          fi
-          lidas=$(jq '[.results[]?.packages[]?] | length' osv.json)
-          echo "$lidas dependências conferidas."
-          if [ "$lidas" -eq 0 ]; then
-            echo "::error::O scanner não leu nenhuma dependência."
-            exit 1
-          fi
-
-          # Gravidade 7 ou mais (alta ou crítica), ou sem nota, bloqueia. Abaixo disso, só avisa.
-          jq -r --arg excecoes "$EXCECOES" '
-            .results[].packages[] | .package as $p | .groups[]?
-            | select(any(.ids[], .aliases[]?; IN($excecoes | split(" ")[])) | not)
-            | ((.max_severity // "") | if . == "" then 10 else tonumber end) as $nota
-            | [(if $nota >= 7 then "error" else "warning" end), $p.name, $p.version, .ids[0], (.max_severity // "sem nota")]
-            | @tsv' osv.json | sort -u > achados.tsv
-          while IFS=$'\t' read -r nivel nome versao id nota; do
-            echo "::$nivel::$nome $versao tem a falha $id (gravidade $nota). https://osv.dev/$id"
-          done < achados.tsv
-          ! grep -q '^error' achados.tsv
+            # Gravidade 7 ou mais (alta ou crítica), ou sem nota, bloqueia. Abaixo disso, só avisa.
+            jq -r --arg excecoes "$EXCECOES" '
+              .results[]?.packages[] | .package as $p | .groups[]?
+              | select(any(.ids[], .aliases[]?; IN($excecoes | split(" ")[])) | not)
+              | ((.max_severity // "") | if . == "" then 10 else tonumber end) as $nota
+              | [(if $nota >= 7 then "error" else "warning" end), $p.name, $p.version, .ids[0], (.max_severity // "sem nota")]
+              | @tsv' "$RUNNER_TEMP/osv.json" | sort -u > "$RUNNER_TEMP/achados.tsv"
+            while IFS=$'\t' read -r nivel nome versao id nota; do
+              echo "::$nivel::$pasta: $nome $versao tem a falha $id (gravidade $nota). https://osv.dev/$id"
+            done < "$RUNNER_TEMP/achados.tsv"
+            if grep -q '^error' "$RUNNER_TEMP/achados.tsv"; then erros=1; fi
+          done 3< <(partes)
+          exit $erros
 
   seguranca:
     runs-on: ubuntu-24.04
@@ -184,7 +170,8 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/src" -w /src "$IMAGEM" \
             semgrep scan --error --metrics=off --disable-nosem --no-git-ignore \
-            --config p/java --config p/security-audit --config p/owasp-top-ten .
+            --config p/security-audit --config p/owasp-top-ten --config p/java --config p/typescript --config p/react \
+            --config p/nextjs --config p/python --config p/golang --config p/csharp --config p/ruby .
 
       - name: Conferir a memória
         if: ${{ !cancelled() }}
@@ -196,8 +183,10 @@ jobs:
           bash "$regra"
           [ "$AUTOR" = Bot ] || exit 0
           # Código escrito por agente chega com a nota da tarefa.
+          # O código inicial, que entra junto com o SPEC, não precisa: a parte ainda não está na main.
           arquivos=$(git diff --name-only --diff-filter=d "origin/$BASE...HEAD")
-          if grep -q '^src/' <<< "$arquivos" && ! grep -q '^memoria/tarefas/' <<< "$arquivos"; then
+          pastas=$({ git show "origin/$BASE:partes.json" 2>/dev/null || echo '[]'; } | jq -r 'map(.pasta + "/") | join("|")')
+          if [ -n "$pastas" ] && grep -qE "^($pastas)" <<< "$arquivos" && ! grep -q '^memoria/tarefas/' <<< "$arquivos"; then
             echo "::error::Este PR muda código e não traz a nota em memoria/tarefas/."
             exit 1
           fi
@@ -209,9 +198,11 @@ jobs:
           arquivos=$(git diff --name-only "origin/$BASE...HEAD")
           while IFS= read -r arquivo; do
             echo "::warning file=$arquivo::Este arquivo muda as regras da esteira ou do build. Confira antes de aprovar."
-          done < <(grep -E '^(\.github/|\.mvn/|papeis/|scripts/|mvnw|pom\.xml|AGENTS\.md|CLAUDE\.md|\.semgrepignore|\.gitleaks)' <<< "$arquivos" || true)
-          removidos=$(git diff "origin/$BASE...HEAD" -- src/test | grep -cE '^-.*@(Test|ParameterizedTest)' || true)
-          adicionados=$(git diff "origin/$BASE...HEAD" -- src/test | grep -cE '^\+.*@(Test|ParameterizedTest)' || true)
+          done < <(grep -E '^(\.github/|papeis/|scripts/|partes\.json|AGENTS\.md|CLAUDE\.md)|(^|/)(\.semgrepignore|\.gitleaks[^/]*|eslint\.config\.[a-z]+|vitest\.config\.[a-z]+|package\.json|\.npmrc|pom\.xml|regras-pmd\.xml|pyproject\.toml|ruff\.toml|mypy\.ini|go\.mod|\.golangci\.yml|[^/]*\.csproj|Directory\.Build\.props|\.editorconfig|Gemfile|\.rubocop\.yml)$' <<< "$arquivos" || true)
+          teste='(@(Test|ParameterizedTest)|(^|[^a-z])(test|it)\(|def test_|func Test|\[(Fact|Theory)\]|^.[[:space:]]*test ")'
+          mudanca=$(git diff "origin/$BASE...HEAD" | grep -E '^[-+][^-+]' || true)
+          removidos=$(grep '^-' <<< "$mudanca" | grep -cE "$teste" || true)
+          adicionados=$(grep '^+' <<< "$mudanca" | grep -cE "$teste" || true)
           if [ "$removidos" -gt "$adicionados" ]; then
             echo "::warning::O PR remove mais testes ($removidos) do que adiciona ($adicionados)."
           fi
