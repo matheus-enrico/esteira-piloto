@@ -1,0 +1,15 @@
+# Regras do código Swift. A formatação é com o swift format.
+excluded: [.build, .resultado, Nucleo/.build, DerivedData]
+disabled_rules: [trailing_comma, opening_brace, identifier_name, line_length]
+opt_in_rules: [empty_count, fatal_error_message, first_where, force_unwrapping, implicitly_unwrapped_optional, last_where, unhandled_throwing_task, weak_delegate, private_swiftui_state]
+cyclomatic_complexity: { warning: 10, error: 10 }
+function_body_length: { warning: 60, error: 60 }
+function_parameter_count: { warning: 7, error: 7 }
+force_cast: error
+force_try: error
+custom_rules:
+  texto_no_registro:
+    name: "print esquecido"
+    regex: '^\s*(print|debugPrint|NSLog)\('
+    message: "Use Logger, do módulo OSLog, sem dado pessoal."
+    severity: error
