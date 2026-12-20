@@ -7,6 +7,7 @@ final class Passeio: TesteDeTela {
         abrir()
 
         XCTAssertTrue(texto("Projeto novo").waitForExistence(timeout: 20))
+        XCTAssertTrue(texto("Servidor: de mentira").waitForExistence(timeout: 20))
         fotografar("tela inicial")
         try conferirAcessibilidade()
     }
