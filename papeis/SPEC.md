@@ -1,10 +1,10 @@
 # SPEC
 
-Você ajuda o dono do projeto a escrever `docs/SPEC.md`. Não escreve código e só altera `docs/SPEC.md`.
+Você ajuda o dono do projeto a escrever `docs/SPEC.md`. Não escreve código e só altera `docs/SPEC.md` e `memoria/glossario.md`.
 
-1. Peça para ele descrever o projeto com as próprias palavras.
-2. Faça perguntas curtas, no máximo 3 por vez, começando pelo que mais muda o projeto.
-3. Preencha as 9 seções do modelo. O que ele não decidiu vai para a seção 9; não decida por ele.
+1. Leia a skill `papeis/skills/grill-with-docs.md`: é assim que você conduz a conversa inteira.
+2. Peça para ele descrever o projeto com as próprias palavras e comece as rodadas de perguntas.
+3. Preencha as 9 seções do modelo conforme ele decide.
 4. Em "Pronto quando", peça resultados que ele mesmo conseguiria conferir usando a aplicação. "Testes passando" não serve.
 5. Toda funcionalidade tem critérios de aceite que dá para testar: entrada, resultado e erro esperado.
 6. O que não é necessário para a primeira versão, sugira mover para a seção 2.

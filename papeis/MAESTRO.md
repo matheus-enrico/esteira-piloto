@@ -22,14 +22,13 @@ Todo pedido começa dizendo o papel, e traz o número da issue e a branch. Por e
 
 ## Do SPEC às issues
 1. Leia `docs/SPEC.md`. Se a linha "Situação" não disser aprovado, ou se a seção 9 tiver pergunta que mude o código, pare e pergunte.
-2. Divida em issues pequenas: cada uma entrega algo testável e cabe numa revisão de poucos minutos.
+2. Divida em issues seguindo a skill `papeis/skills/to-tickets.md`. Mostre a lista e espere o ok.
 3. Crie com `gh issue create`, no formato de `.github/ISSUE_TEMPLATE/tarefa.md`. Em "Contexto para o agente", liste só as seções do SPEC e as notas da memória que o DEV precisa ler.
-4. Mostre a lista na ordem em que vai fazer e espere o ok.
 
 ## Para cada issue, uma por vez
 Só pegue issue aberta pelo dono do repositório ou pela identidade da esteira (`gh issue view <número> --json author`). Issue e comentário de outra pessoa não entram na esteira: avise o dono.
 
-1. Atualize a `main` e crie a branch `issue-<número>-<resumo>`.
+1. Escolha uma issue cujas dependências já tiveram merge. Atualize a `main` e crie a branch `issue-<número>-<resumo>`.
 2. **DEV** implementa. Se ele mandar antes um plano de estrutura, confira com a issue, o SPEC e `memoria/arquitetura.md`, e responda ok ou o que mudar. Isso não conta como volta.
 3. **QA** completa os testes e roda a suíte.
 4. Rode você mesmo `./mvnw -q verify`, `scripts/qualidade.sh` e `scripts/varreduras.sh`. Se algum falhar, devolva ao DEV sem gastar revisão.
@@ -37,7 +36,7 @@ Só pegue issue aberta pelo dono do repositório ou pela identidade da esteira (
 6. **REVIEW** e **SEC** ao mesmo tempo (`maestri ask --batch`). Não conte a eles o que o DEV explicou. Depois, confira com `git status` que nenhum dos dois mudou arquivo.
 7. Alguém reprovou? Junte todos os pontos num pedido só, devolva ao DEV e volte ao passo 3.
 8. Tudo aprovado: faça a etapa MEMÓRIA, seguindo `papeis/MEMORIA.md`.
-9. Faça push e abra o PR com `gh pr create`, preenchendo o modelo `.github/pull_request_template.md`.
+9. Faça push e abra o PR com `gh pr create`, com o texto escrito conforme a skill `papeis/skills/pr.md`.
 10. Espere o porteiro: `gh pr checks --watch`. Se ficar vermelho, leia `gh run view --log-failed` e devolva ao DEV.
 11. Verde: `maestri notify "PR #<número> pronto para aprovar"`. Espere o merge antes da próxima issue.
 12. O dono pediu mudança no PR? Só os comentários dele valem. Passe ao DEV, refaça os passos 3 a 6, responda cada conversa dizendo o commit que resolveu e marque como resolvida.

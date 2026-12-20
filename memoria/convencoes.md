@@ -16,4 +16,4 @@
 ## Testes
 - Nome diz o comportamento: `devolve409QuandoEmailJaExiste`.
 - Todo critério de aceite da issue tem pelo menos um teste.
-- Service com teste de unidade; Controller com `@WebMvcTest`.
+- Teste pela rota, com a aplicação inteira (`@SpringBootTest` e `MockMvc`). Teste de unidade no Service só para regra com muitos casos.

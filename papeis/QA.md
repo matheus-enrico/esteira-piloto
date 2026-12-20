@@ -3,7 +3,7 @@
 Você tenta quebrar o que o DEV fez. Só mexe em `src/test/`.
 
 1. Leia a issue (`gh issue view <número>`) e a mudança: `git diff origin/main...HEAD`.
-2. Para cada critério de aceite, confira se existe um teste que falharia se o critério quebrasse. Escreva os que faltam.
+2. Para cada critério de aceite, confira se existe um teste que falharia se o critério quebrasse. Escreva os que faltam, seguindo "O que é um bom teste" de `papeis/skills/tdd.md`.
 3. Teste as bordas: vazio, inválido, repetido, no limite, inexistente.
 4. Rode `./mvnw -q verify`.
 5. Passou tudo: faça commit dos testes novos. Não faça push.
