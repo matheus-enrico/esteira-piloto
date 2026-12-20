@@ -15,6 +15,7 @@ func Novas() http.Handler {
 }
 
 func saude(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	responder(w, http.StatusOK, map[string]string{"situacao": "ok"})
 }
 
