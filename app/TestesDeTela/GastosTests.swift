@@ -18,18 +18,16 @@ final class GastosTests: TesteDeTela {
 
     func testRecusaValorInvalido() {
         abrir()
-        escrever("Mercado", em: "Descrição")
+        escrever("Mercado", em: campo("Descrição"))
 
-        var anterior = ""
         for valor in ["0", "-5", "abc", "12,345"] {
-            escrever(valor, em: "Valor em reais", apagando: anterior)
+            escrever(valor, em: campo("Valor em reais"))
             tocarEmRegistrar()
             conferirAviso("O valor deve ser maior que zero e ter no máximo duas casas decimais.", valor)
             conferirListaVazia(valor)
-            anterior = valor
         }
 
-        escrever("99999999999999999999", em: "Valor em reais", apagando: anterior)
+        escrever("99999999999999999999", em: campo("Valor em reais"))
         tocarEmRegistrar()
         conferirAviso("O valor é grande demais para ser registrado.")
         conferirListaVazia()
@@ -37,13 +35,19 @@ final class GastosTests: TesteDeTela {
 
     func testRecusaDescricaoVaziaOuSoComEspacos() {
         abrir()
-        for descricao in ["", "   "] {
-            escrever(descricao, em: "Descrição")
-            escrever("5", em: "Valor em reais", apagando: "5")
-            tocarEmRegistrar()
-            conferirAviso("A descrição é obrigatória.")
-            conferirListaVazia()
-        }
+        escrever("5", em: campo("Valor em reais"))
+        tocarEmRegistrar()
+        conferirAviso("A descrição é obrigatória.")
+        conferirListaVazia()
+
+        // Tira o aviso da tela, para o próximo ser mesmo o dos espaços.
+        registrar(valor: "0", descricao: "Mercado")
+        conferirAviso("O valor deve ser maior que zero e ter no máximo duas casas decimais.")
+        XCTAssertFalse(texto("A descrição é obrigatória.").exists)
+
+        registrar(valor: "5", descricao: "   ")
+        conferirAviso("A descrição é obrigatória.")
+        conferirListaVazia()
     }
 
     func testFecharEAbrirMantemOsGastosAOrdemEOTotal() {

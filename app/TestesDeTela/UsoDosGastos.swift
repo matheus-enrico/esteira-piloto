@@ -3,20 +3,13 @@ import XCTest
 /// O que a pessoa faz e vê na tela dos gastos.
 extension TesteDeTela {
     func registrar(valor: String, descricao: String) {
-        escrever(valor, em: "Valor em reais")
-        escrever(descricao, em: "Descrição")
+        escrever(valor, em: campo("Valor em reais"))
+        escrever(descricao, em: campo("Descrição"))
         tocarEmRegistrar()
     }
 
     func tocarEmRegistrar() {
-        app.buttons["Registrar gasto"].firstMatch.tocar()
-    }
-
-    func escrever(_ conteudo: String, em nome: String, apagando anterior: String = "") {
-        XCTAssertTrue(campo(nome).waitForExistence(timeout: 20))
-        campo(nome).tocar()
-        let apagar = String(repeating: XCUIKeyboardKey.delete.rawValue, count: anterior.count)
-        if !(apagar + conteudo).isEmpty { campo(nome).typeText(apagar + conteudo) }
+        tocar(app.buttons["Registrar gasto"])
     }
 
     func campo(_ nome: String) -> XCUIElement {
@@ -59,15 +52,5 @@ extension TesteDeTela {
         formato.locale = Locale(identifier: "pt_BR")
         formato.dateFormat = "dd/MM/yyyy"
         return formato.string(from: .now)
-    }
-}
-
-extension XCUIElement {
-    fileprivate func tocar() {
-        #if os(macOS)
-            click()
-        #else
-            tap()
-        #endif
     }
 }

@@ -7,9 +7,9 @@ final class Passeio: TesteDeTela {
         abrir()
         conferirListaVazia()
         fotografar("vazio")
-        try conferirAcessibilidadeAoAbrir()
+        try conferirAcessibilidade()
 
-        escrever("0", em: "Valor em reais")
+        escrever("0", em: campo("Valor em reais"))
         tocarEmRegistrar()
         conferirAviso("O valor deve ser maior que zero e ter no máximo duas casas decimais.")
         conferirAviso("A descrição é obrigatória.")
@@ -18,8 +18,8 @@ final class Passeio: TesteDeTela {
         try conferirAcessibilidade()
 
         let gastos = [("Cinema", "30,00"), ("Mercado", "12,50")]
-        escrever("12,50", em: "Valor em reais", apagando: "0")
-        escrever("Mercado", em: "Descrição")
+        escrever("12,50", em: campo("Valor em reais"))
+        escrever("Mercado", em: campo("Descrição"))
         tocarEmRegistrar()
         conferirGastos([("Mercado", "12,50")], total: "12,50")
         registrar(valor: "30", descricao: "Cinema")
@@ -30,14 +30,6 @@ final class Passeio: TesteDeTela {
         abrir()
         conferirGastos(gastos, total: "42,50")
         fotografar("reaberto")
-        try conferirAcessibilidadeAoAbrir()
-    }
-
-    /// Ao abrir no Mac, o cursor já está no primeiro campo, e o sistema mostra na Touch Bar um botão dele sem
-    /// descrição, que reprova. O mesmo conteúdo é conferido no Mac em "erros" e "preenchido", sem o cursor.
-    private func conferirAcessibilidadeAoAbrir() throws {
-        #if os(iOS)
-            try conferirAcessibilidade()
-        #endif
+        try conferirAcessibilidade()
     }
 }
