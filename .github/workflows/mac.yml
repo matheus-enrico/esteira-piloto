@@ -16,22 +16,30 @@ on:
 permissions:
   contents: read
 
+# Os agentes mandam uma versão de cada vez: a nova cancela a que ainda estava no iPhone.
+concurrency:
+  group: mac-${{ github.event_name == 'push' && 'agentes' || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   aparelho:
     strategy:
       fail-fast: false
       matrix:
-        alvo: [mac, iphone]
+        include:
+          - { alvo: mac, maquina: xcode-27 }
+          # Na máquina do Xcode 27, o simulador travou em quase metade das vezes (dezembro de 2026). Nesta, nenhuma.
+          - { alvo: iphone, maquina: macos-26 }
     name: ${{ matrix.alvo }}
-    runs-on: xcode-27
-    timeout-minutes: 45
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Compilar e testar as telas
-        timeout-minutes: 40
+        timeout-minutes: 30
         env:
           BASE: ${{ inputs.base }}
           ALVO: ${{ matrix.alvo }}
@@ -50,6 +58,7 @@ jobs:
           bash "$mac" "$pasta" "$ALVO"
       - name: Guardar o resultado
         if: always()
+        timeout-minutes: 3
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: telas-${{ matrix.alvo }}

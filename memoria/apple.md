@@ -6,7 +6,7 @@ Todos pela raiz do projeto, com `scripts/rodar.sh <pasta>` na frente.
 - Um teste só, em segundos: `swift test --package-path Nucleo --filter <nome>`
 - Formatar: `swift format --in-place --recursive App Nucleo TestesDeTela`
 
-Esta microVM é Linux e não compila tela. `scripts/mac.sh <pasta>` manda o código para o GitHub e traz erros e fotos: em 3 minutos se falhar no Mac, em uns 10 se estiver tudo certo. Use o tempo limite de 10 minutos e, se ele acabar, chame de novo, que a espera continua. O `scripts/verificar.sh` já o chama no fim. Para gastar poucas idas, deixe a regra pronta no `Nucleo` antes e junte as mudanças de tela.
+Esta microVM é Linux e não compila tela. `scripts/mac.sh <pasta>` manda o código para o GitHub e traz erros e fotos: em 3 minutos se falhar no Mac, em uns 8 se estiver tudo certo. Use o tempo limite de 10 minutos e, se ele acabar, chame de novo, que a espera continua. O `scripts/verificar.sh` já o chama no fim. Para gastar poucas idas, deixe a regra pronta no `Nucleo` antes e junte as mudanças de tela.
 
 ## Onde fica cada coisa
 | Pasta | Conteúdo | Pode chamar |
@@ -19,6 +19,7 @@ Esta microVM é Linux e não compila tela. `scripts/mac.sh <pasta>` manda o cód
 Arquivo novo entra no projeto sozinho: não mexa em `App.xcodeproj`. Dependência nova vai em `Nucleo/Package.swift`.
 
 ## Padrões
+- Use só o que existe no iOS 26 e no macOS 26: o iPhone é testado com o Xcode 26, que não conhece novidade do 27.
 - O mesmo código serve iPhone, iPad e Mac. Diferença pequena com `#if os(macOS)`; tela diferente, arquivo diferente.
 - O estado da tela é uma classe `@MainActor @Observable` no `Nucleo`, que recebe pelo construtor quem guarda os dados (um `protocol`).
 - Dados no aparelho: SwiftData, em `App/`. Senha e chave: Keychain. Se `UserDefaults.standard.string(forKey: "teste")` vier preenchido, guarde tudo em `URL.temporaryDirectory`, num arquivo com esse nome: cada teste de tela manda o seu.
@@ -30,3 +31,4 @@ Arquivo novo entra no projeto sozinho: não mexa em `App.xcodeproj`. Dependênci
 - Jeito novo de usar a tela: teste em `TestesDeTela/`, filho de `TesteDeTela`. Roda no Mac. Os dados precisam continuar lá depois de fechar? No mesmo teste, chame `abrir()` de novo e confira.
 - `Passeio.swift` é um teste só, que usa o aplicativo do começo ao fim e roda também no iPhone. Cresce a cada tarefa: `fotografar("nome do momento")` em cada estado (vazio, preenchido, erro) e `conferirAcessibilidade()` em cada tela. O CLIENTE julga por essas fotos.
 - Ache os elementos pelo que a pessoa lê: `texto("...")`, `app.buttons["..."]`. Se não der, por `accessibilityIdentifier`.
+- Use `tocar(...)` e `escrever("...", em: ...)`, de `TesteDeTela`: servem para iPhone e Mac e esperam o aparelho lento.

@@ -25,11 +25,32 @@ xcode() { # xcode <segundos> <ação> <opções...>: o que ele diz vai para xcod
 
 # O iPhone comum mais novo, no sistema mais novo que este Xcode conhece: com um mais novo que ele, trava.
 escolhe_iphone() {
-  xcrun simctl list devices available -j | jq -r --arg sdk "$(xcrun --sdk iphonesimulator --show-sdk-version)" '
+  limite 120 xcrun simctl list devices available -j | jq -r --arg sdk "$(xcrun --sdk iphonesimulator --show-sdk-version)" '
     ($sdk | split(".") | map(tonumber)) as $sdk
     | [.devices | to_entries[] | select(.key | contains("iOS")) | (.key | [scan("[0-9]+") | tonumber]) as $v | select($v <= $sdk)
       | .value[] | select(.name | startswith("iPhone")) | {v: $v, udid, name, n: (.name | capture("^iPhone (?<n>[0-9]+)( Pro)?$").n // "0" | tonumber)}]
     | sort_by(.n > 0, .v, .n, .name) | last // empty | [.udid, "\(.name), iOS \(.v | join("."))"] | @tsv'
+}
+
+diz() { echo "== $(date +%T) $*" >> "$saida/xcode.log"; } # para saber onde o tempo foi
+
+# Às vezes o simulador trava ao ligar. Desligado e ligado de novo, costuma ir.
+liga_simulador() {
+  diz "simulador"
+  {
+    limite 60 xcrun simctl shutdown "$aparelho"
+    limite 120 xcrun simctl boot "$aparelho"
+    limite 300 xcrun simctl bootstatus "$aparelho" -b || return 1
+  } >> "$saida/xcode.log" 2>&1
+  sleep 60 # recém-ligado, ele ainda está se arrumando
+}
+
+# No Mac rodam todos os testes; no iPhone, que aqui é dez vezes mais lento, só o passeio, com as fotos.
+roda_testes() {
+  rm -rf "$saida/r.xcresult"
+  diz "testes"
+  xcode 600 test-without-building -derivedDataPath .resultado/build -enableCodeCoverage YES -resultBundlePath "$saida/r.xcresult" \
+    ${aparelho:+-only-testing:TestesDeTela/Passeio} -collect-test-diagnostics never
 }
 
 testa() {
@@ -46,14 +67,13 @@ testa() {
     grep -E '^[^ |].*(error|warning): ' "$saida/xcode.log" | grep -v appintentsmetadataprocessor | sed "s#$PWD/##g" | sort -u | head -30
     return 1
   fi
-  if [ "$alvo" = iphone ]; then
-    xcrun simctl boot "$aparelho"; limite 420 xcrun simctl bootstatus "$aparelho" -b; sleep 60 # recém-ligado, ele ainda está se arrumando
-  fi >> "$saida/xcode.log" 2>&1
-  # No Mac rodam todos os testes; no iPhone, que aqui é dez vezes mais lento, só o passeio, com as fotos.
-  # A máquina às vezes engasga: teste que falhou tem uma segunda chance.
-  xcode 1200 test-without-building -derivedDataPath .resultado/build -enableCodeCoverage YES -resultBundlePath "$saida/r.xcresult" \
-    ${aparelho:+-only-testing:TestesDeTela/Passeio} -retry-tests-on-failure -test-iterations 2 \
-    -test-timeouts-enabled YES -default-test-execution-time-allowance 600 || saiu=1
+  if [ -n "$aparelho" ] && ! liga_simulador && ! liga_simulador; then
+    echo "FALHOU: iphone: o simulador não ligou. Não é o código: rode de novo."; return 1
+  fi
+  roda_testes || saiu=$?
+  # O simulador às vezes engasga e perde um toque. Nele, o passeio que falhou tem uma segunda chance.
+  if [ $saiu -ne 0 ] && [ -n "$aparelho" ]; then saiu=0; roda_testes || saiu=$?; fi
+  diz "fim dos testes"
   # Ligado, o simulador ocupa tanto a máquina que o GitHub não consegue nem encerrar o trabalho.
   if [ -n "$aparelho" ]; then limite 120 xcrun simctl shutdown "$aparelho" >> "$saida/xcode.log" 2>&1; fi
 
@@ -66,8 +86,9 @@ testa() {
     done
   if [ $saiu -ne 0 ]; then
     echo "FALHOU: $alvo ($nome)"
-    xcrun xcresulttool get test-results summary --path "$saida/r.xcresult" 2>/dev/null |
-      jq -r '.testFailures[]? | "\(.testIdentifierString // .testName): \(.failureText)"' | sort -u | head -20
+    [ $saiu -ne 142 ] || echo "os testes passaram do limite de 10 minutos" # 142 é o alarme de limite()
+    limite 120 xcrun xcresulttool get test-results summary --path "$saida/r.xcresult" 2>/dev/null |
+      jq -r '[.testFailures[]? | "\(.testIdentifierString // .testName): \(.failureText)"] | unique[]' | head -30
     # O que havia na tela na hora da falha: um agente não tem como ver o aparelho.
     arquivo=$(jq -r '[.[].attachments[] | select(.suggestedHumanReadableName | startswith("tela na hora da falha")) | .exportedFileName][0] // empty' "$anexos/manifest.json" 2>/dev/null)
     if [ -n "$arquivo" ]; then grep -vE 'Menu(Bar|Item)?,' "$anexos/$arquivo" | head -60; else tail -5 "$saida/xcode.log"; fi
@@ -75,7 +96,7 @@ testa() {
   fi
   # Sem o teste Passeio, o Xcode não roda nada e diz que deu certo.
   [ -n "$(ls "$saida/fotos")" ] || { echo "FALHOU: $alvo: nenhuma foto. O teste TestesDeTela/Passeio.swift precisa existir e fotografar cada tela."; return 1; }
-  xcrun xccov view --report --json "$saida/r.xcresult" |
+  limite 120 xcrun xccov view --report --json "$saida/r.xcresult" |
     jq '[.targets[] | select(.name == "App.app") | .files[] | {path, executableLines, coveredLines}]' > "$saida/cobertura.json"
   echo "$alvo ($nome): compilou e passou nos testes de tela, $((SECONDS - inicio))s"
 }
@@ -89,6 +110,10 @@ entrega() {
     echo "FALHOU: no Mac, o aplicativo precisa rodar dentro da própria caixa (App Sandbox)"; return 1
   fi
   ditto -c -k --keepParent "$app" "$saida/App-mac.zip"
+  # O iPhone é testado com o Xcode anterior. O dono vai usar o mais novo, que é o desta máquina.
+  if ! (alvo=iphone destino="generic/platform=iOS"; xcode 600 build -derivedDataPath .resultado/final -configuration Release); then
+    echo "FALHOU: a versão de iPhone não compilou no Xcode mais novo"; grep -E '^[^ |].*error: ' "$saida/xcode.log" | sed "s#$PWD/##g" | sort -u | head; return 1
+  fi
 }
 
 juntar() {
