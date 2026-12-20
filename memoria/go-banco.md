@@ -1,0 +1,33 @@
+# Banco de dados no Go (database/sql e goose)
+
+O endereço chega em `DATABASE_URL`. Na esteira, quem sobe o banco é `scripts/`: não use Docker nem Testcontainers por conta própria.
+
+## Onde fica cada coisa
+| Lugar | Conteúdo |
+|---|---|
+| `internal/dados/migracoes/` | o SQL que cria e muda as tabelas |
+| `internal/dados/banco.go` | abre o banco e aplica as migrações, ao subir a aplicação |
+| `internal/dados/` | as consultas, uma estrutura por assunto, que recebe o `*sql.DB` |
+| `internal/dados/bancoteste/` | `bancoteste.Novo(t)` |
+
+Quem junta tudo é o `main.go`: cria o banco, entrega a `dados`, que entrega a `negocio`, que entrega a `rotas`.
+
+## Mudar uma tabela
+Crie `internal/dados/migracoes/0001_<o-que-muda>.sql`, com o próximo número:
+
+    -- +goose Up
+    CREATE TABLE clientes (id BIGINT PRIMARY KEY, email VARCHAR(255) NOT NULL UNIQUE);
+
+    -- +goose Down
+    DROP TABLE clientes;
+
+Migração que já está na `main` não se edita: crie outra.
+
+## Padrões
+- Valor do usuário só como parâmetro: `$1` no PostgreSQL, `?` no MySQL. Nunca juntado ao texto.
+- Sempre as versões com contexto: `QueryContext`, `ExecContext`. Depois de um `Query`, confira `rows.Err()`.
+- Mais de uma gravação que precisa valer junta: `BeginTx`, com `defer tx.Rollback()`.
+- O que não pode repetir ou faltar é regra do banco (`UNIQUE`, `NOT NULL`, chave estrangeira). `dados` traduz o erro dele para um erro de `negocio`.
+
+## Testes
+- Com o banco de verdade, sem simular. `bancoteste.Novo(t)` dá a cada teste um banco só dele, já com as tabelas.

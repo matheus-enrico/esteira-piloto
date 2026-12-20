@@ -1,1 +1,23 @@
-[]
+[
+  {
+    "pasta": "web",
+    "linguagem": "nextjs",
+    "porta": 3000
+  },
+  {
+    "pasta": "pedidos",
+    "linguagem": "java",
+    "porta": 8080,
+    "usa": [
+      "postgres"
+    ]
+  },
+  {
+    "pasta": "estoque",
+    "linguagem": "go",
+    "porta": 8081,
+    "usa": [
+      "postgres"
+    ]
+  }
+]
