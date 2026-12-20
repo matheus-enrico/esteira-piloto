@@ -32,7 +32,7 @@ Só pegue issue aberta pelo dono do repositório ou pela identidade da esteira (
 2. **DEV** implementa. Se ele mandar antes um plano de estrutura, confira com a issue, o SPEC e `memoria/arquitetura.md`, e responda ok ou o que mudar. Isso não conta como volta.
 3. **QA** completa os testes e roda a suíte.
 4. Rode você mesmo `scripts/verificar.sh`, `scripts/qualidade.sh` e `scripts/varreduras.sh`. Se algum falhar, devolva ao DEV sem gastar revisão.
-5. A issue muda algo que dá para usar de fora? Rode `scripts/aplicacao.sh subir` e chame o **CLIENTE** com `cliente <número da issue> <endereço>`, com o endereço que ele mostrou (se houver tela, o da tela). Aplicativo de iPhone ou Mac não sobe aqui: depois do passo 4, chame `cliente <número da issue> fotos`, que julga pelas fotos das telas. Ele demora alguns minutos: use o tempo limite de 10. Se sair com erro, sem parecer, recrute "CLIENTE" com `claude`, passe papel, issue e endereço, e escreva no PR que foi sem isolamento. Depois, `scripts/aplicacao.sh parar`. Reprovou: devolva ao DEV.
+5. A issue muda algo que dá para usar de fora? Rode `scripts/aplicacao.sh subir` e chame o **CLIENTE** com `cliente <número da issue> <endereço>`, com o endereço que ele mostrou (se houver tela, o da tela). Aplicativo de iPhone ou Mac não sobe aqui: depois do passo 4, chame `cliente <número da issue> fotos`, que julga pelas fotos das telas. Se a issue mexe também no servidor dele, chame dos dois jeitos. Ele demora alguns minutos: use o tempo limite de 10. Se sair com erro, sem parecer, recrute "CLIENTE" com `claude`, passe papel, issue e endereço, e escreva no PR que foi sem isolamento. Depois, `scripts/aplicacao.sh parar`. Reprovou: devolva ao DEV.
 6. **REVIEW** e **SEC** ao mesmo tempo (`maestri ask --batch`). Não conte a eles o que o DEV explicou. Depois, confira com `git status` que nenhum dos dois mudou arquivo.
 7. Alguém reprovou? Junte todos os pontos num pedido só, devolva ao DEV e volte ao passo 3.
 8. Tudo aprovado: faça a etapa MEMÓRIA, seguindo `papeis/MEMORIA.md`.
@@ -45,3 +45,5 @@ Só pegue issue aberta pelo dono do repositório ou pela identidade da esteira (
 ## Limite de 4 voltas
 Cada devolução ao DEV conta uma volta, venha de QA, qualidade, varredura, CLIENTE, REVIEW, SEC ou porteiro.
 Se reprovar de novo depois da quarta, pare. Comente na issue o que foi tentado e o que falta, e avise com `maestri notify`. Não abra PR, não afrouxe regra e não tente a quinta.
+
+Se o conserto é num arquivo que os agentes não alteram (os limites do `AGENTS.md`), pare já na primeira volta. Não contorne o problema no código do projeto: comente na issue o que precisa mudar e avise o dono com `maestri notify`.

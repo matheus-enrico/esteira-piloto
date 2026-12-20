@@ -16,13 +16,14 @@ Esta microVM é Linux e não compila tela. `scripts/mac.sh <pasta>` manda o cód
 | `Nucleo/Tests/` | testes das regras | `Nucleo` |
 | `TestesDeTela/` | testes que usam o aplicativo como uma pessoa, no iPhone e no Mac | o aplicativo |
 
-Arquivo novo entra no projeto sozinho: não mexa em `App.xcodeproj`. Dependência nova vai em `Nucleo/Package.swift`.
+Arquivo novo entra no projeto sozinho: não mexa em `App.xcodeproj`, salvo para a rede (abaixo). Dependência nova vai em `Nucleo/Package.swift`.
 
 ## Padrões
 - Use só o que existe no iOS 26 e no macOS 26: o iPhone é testado com o Xcode 26, que não conhece novidade do 27.
 - O mesmo código serve iPhone, iPad e Mac. Diferença pequena com `#if os(macOS)`; tela diferente, arquivo diferente.
 - O estado da tela é uma classe `@MainActor @Observable` no `Nucleo`, que recebe pelo construtor quem guarda os dados (um `protocol`).
 - Dados no aparelho: SwiftData, em `App/`. Senha e chave: Keychain. Se `UserDefaults.standard.string(forKey: "teste")` vier preenchido, guarde tudo em `URL.temporaryDirectory`, num arquivo com esse nome: cada teste de tela manda o seu.
+- Fala com um servidor? O endereço vem de `UserDefaults.standard.string(forKey: "URL_<PASTA DELE>")` e, se não vier, é o de produção. Com `teste` preenchido não há servidor: use uma versão de mentira do `protocol`. Sem `ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;` ao lado de cada `ENABLE_APP_SANDBOX = YES;` de `App.xcodeproj/project.pbxproj`, o Mac barra a rede e diz que não achou o servidor.
 - Texto, botão e espaçamento do sistema: funcionam sozinhos com letra grande, modo escuro e leitor de tela. Ícone sem texto leva `accessibilityLabel`.
 - Nada de `!`, `try!` nem `as!`.
 
