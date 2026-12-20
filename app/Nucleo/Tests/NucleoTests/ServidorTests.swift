@@ -16,7 +16,8 @@ func mostraASituacao() async throws {
     let endereco = try #require(URL(string: "http://exemplo.test"))
     let servidor = ServidorHTTP(endereco: endereco) { pedido in
         #expect(pedido.url?.absoluteString == "http://exemplo.test/saude")
-        return (Data(#"{"situacao":"ok"}"#.utf8), URLResponse())
+        let resposta = URLResponse(url: endereco, mimeType: nil, expectedContentLength: 0, textEncodingName: nil)
+        return (Data(#"{"situacao":"ok"}"#.utf8), resposta)
     }
     let estado = EstadoDoServidor(servidor: servidor)
 
