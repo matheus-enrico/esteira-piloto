@@ -11,7 +11,9 @@
 #   subir        roda na porta $1, sem soltar o terminal  inventario      (opcional) gera a TRAVA
 #   migrar       (opcional) cria as tabelas no banco      ambiente        (opcional) passa DATABASE_URL para o jeito da linguagem
 #   telas        (opcional) o que só um Mac compila       PACOTES         (opcional) o que instalar do sistema (apt)
-# Aplicativo ("apple") não tem porta: não sobe num endereço.
+#   contrato     (opcional) testes contra as outras partes de verdade, no ar
+#   batizar      (opcional) dá nome e identidade ao código inicial, quando a parte nasce
+# Aplicativo ("apple") não tem porta, porque não sobe num endereço, e tem "nome", o que aparece embaixo do ícone.
 ESTEIRA_SCRIPTS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 export ESTEIRA_SCRIPTS
 # shellcheck source=/dev/null

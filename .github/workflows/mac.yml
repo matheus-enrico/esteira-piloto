@@ -48,7 +48,7 @@ jobs:
           echo "PASTA=$pasta" >> "$GITHUB_ENV"
           mac="$RUNNER_TEMP/mac.sh"
           cp scripts/mac.sh "$mac"
-          # PR de agente é julgado pelo que já está na ensaio-dois.
+          # PR de agente é julgado pelo que já está na main.
           apoio="$pasta/TestesDeTela/TesteDeTela.swift"
           if [ -n "$BASE" ]; then
             if git cat-file -e "origin/$BASE:scripts/mac.sh" 2>/dev/null; then git show "origin/$BASE:scripts/mac.sh" > "$mac"; fi

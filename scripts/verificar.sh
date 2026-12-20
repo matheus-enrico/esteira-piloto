@@ -34,6 +34,8 @@ while IFS=$'\t' read -r pasta linguagem _; do
   [ -n "${SEM_MAC:-}" ] || na_parte "$pasta" "$linguagem" telas < /dev/null || erros=1
 done < <(partes)
 
+if [ $erros -eq 0 ] && [ -z "${1:-}" ]; then "$ESTEIRA_SCRIPTS/contrato.sh" || erros=1; fi
+
 if [ $vistas -eq 0 ]; then
   [ -z "${1:-}" ] || { echo "Não existe a parte $1 em partes.json."; exit 1; }
   echo "O projeto ainda não tem código: partes.json está vazio."
