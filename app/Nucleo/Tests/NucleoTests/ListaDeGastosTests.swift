@@ -100,6 +100,77 @@ struct ListaDeGastosTests {
         disco.falhaAoListar = true
         #expect(ListaDeGastos(guarda: disco).gastos == nil)
     }
+
+    @Test("permite gastos repetidos com mesmo valor e descrição")
+    func gastosRepetidos() throws {
+        var instante = 1_797_768_000.0
+        let lista = ListaDeGastos(
+            guarda: disco,
+            agora: {
+                instante += 1
+                return Date(timeIntervalSince1970: instante)
+            })
+        lista.valor = "5,50"
+        lista.descricao = "Café"
+        lista.registrar()
+        lista.valor = "5.5"
+        lista.descricao = "Café"
+        lista.registrar()
+
+        let gastos = try #require(lista.gastos)
+        #expect(gastos.count == 2)
+        #expect(gastos[0].id != gastos[1].id)
+        #expect(gastos[0].registradoEm > gastos[1].registradoEm)
+        #expect(gastos.map(\.descricao) == ["Café", "Café"])
+        #expect(lista.total == "R$\u{A0}11,00")
+    }
+
+    @Test("aceita descrição longa sem cortar")
+    func descricaoLonga() throws {
+        let longa = String(repeating: "Pão de açúcar e café da manhã ", count: 20).trimmingCharacters(in: .whitespaces)
+        let lista = ListaDeGastos(guarda: disco)
+        lista.valor = "0,01"
+        lista.descricao = "  \(longa)  "
+        lista.registrar()
+
+        #expect(try #require(lista.gastos?.first).descricao == longa)
+        #expect(lista.total == "R$\u{A0}0,01")
+    }
+
+    @Test("tentativa inválida mantém os gastos já registrados e limpa avisos ao corrigir")
+    func invalidoMantemExistentesELimpaAvisos() {
+        var instante = 1_797_768_000.0
+        let lista = ListaDeGastos(
+            guarda: disco,
+            agora: {
+                instante += 1
+                return Date(timeIntervalSince1970: instante)
+            })
+        lista.valor = "10"
+        lista.descricao = "Almoço"
+        lista.registrar()
+
+        lista.valor = "0"
+        lista.descricao = "  "
+        lista.registrar()
+        #expect(lista.avisoDoValor == "O valor deve ser maior que zero e ter no máximo duas casas decimais.")
+        #expect(lista.avisoDaDescricao == "A descrição é obrigatória.")
+        #expect(lista.gastos?.map(\.descricao) == ["Almoço"])
+        #expect(lista.total == "R$\u{A0}10,00")
+
+        lista.valor = "2,50"
+        lista.registrar()
+        #expect(lista.avisoDoValor == nil)
+        #expect(lista.avisoDaDescricao == "A descrição é obrigatória.")
+        #expect(lista.gastos?.map(\.descricao) == ["Almoço"])
+
+        lista.descricao = "Café"
+        lista.registrar()
+        #expect(lista.avisoDoValor == nil)
+        #expect(lista.avisoDaDescricao == nil)
+        #expect(lista.gastos?.map(\.descricao) == ["Café", "Almoço"])
+        #expect(lista.total == "R$\u{A0}12,50")
+    }
 }
 
 @Test("o dia é o do fuso em que a pessoa está")

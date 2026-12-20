@@ -74,4 +74,79 @@ final class GastosTests: TesteDeTela {
         XCTAssertEqual(textos("descrição do gasto"), [])
         fotografar("falha ao abrir e guardar")
     }
+
+    func testLimpaCamposEAvisosEMantemGastosExistentesDianteDeEntradasInvalidas() {
+        abrir()
+        tocarEmRegistrar()
+        conferirAviso("O valor deve ser maior que zero e ter no máximo duas casas decimais.")
+        conferirAviso("A descrição é obrigatória.")
+        conferirListaVazia()
+        XCTAssertEqual(textos("descrição do gasto"), [])
+
+        registrar(valor: "0,01", descricao: "Bala")
+        conferirGastos([("Bala", "0,01")], total: "0,01")
+        XCTAssertFalse(texto("O valor deve ser maior que zero e ter no máximo duas casas decimais.").exists)
+        XCTAssertFalse(texto("A descrição é obrigatória.").exists)
+        XCTAssertFalse(texto("Nenhum gasto registrado").exists)
+        XCTAssertEqual(campo("Valor em reais").value as? String ?? "", "")
+        XCTAssertEqual(campo("Descrição").value as? String ?? "", "")
+
+        escrever("Teste", em: campo("Descrição"))
+        tocarEmRegistrar()
+        conferirAviso("O valor deve ser maior que zero e ter no máximo duas casas decimais.", "vazio")
+        conferirGastos([("Bala", "0,01")], total: "0,01")
+
+        for valor in ["0,00", "0.00", "-0,01", "1.234,56", "12.345"] {
+            escrever(valor, em: campo("Valor em reais"))
+            tocarEmRegistrar()
+            conferirAviso("O valor deve ser maior que zero e ter no máximo duas casas decimais.", valor)
+            conferirGastos([("Bala", "0,01")], total: "0,01")
+        }
+
+        registrar(valor: "5", descricao: "   ")
+        conferirAviso("A descrição é obrigatória.")
+        XCTAssertFalse(texto("O valor deve ser maior que zero e ter no máximo duas casas decimais.").exists)
+        XCTAssertEqual(campo("Valor em reais").value as? String, "5")
+        conferirGastos([("Bala", "0,01")], total: "0,01")
+    }
+
+    func testAceitaRepetidosUmaCasaDecimalValorAltoEDescricaoLonga() {
+        let longa = String(repeating: "Compra do mes no mercado do bairro ", count: 5)
+            .trimmingCharacters(in: .whitespaces)
+        let esperados = [
+            (longa, "0,01"),
+            ("Aluguel", "1.234,56"),
+            ("Lanche", "5,50"),
+            ("Lanche", "5,50"),
+        ]
+        abrir()
+        registrar(valor: "5,5", descricao: "Lanche")
+        conferirGastos([("Lanche", "5,50")], total: "5,50")
+
+        registrar(valor: "5.5", descricao: "Lanche")
+        XCTAssertTrue(texto("R$\u{A0}11,00").waitForExistence(timeout: 20))
+        conferirGastos([("Lanche", "5,50"), ("Lanche", "5,50")], total: "11,00")
+
+        registrar(valor: " 1234,56 ", descricao: " Aluguel ")
+        registrar(valor: "0.01", descricao: longa)
+        conferirGastos(esperados, total: "1.245,57")
+
+        abrir()
+        conferirGastos(esperados, total: "1.245,57")
+    }
+
+    func testContinuarRegistrandoAposReabrirMantemOrdemETotal() {
+        abrir()
+        registrar(valor: "10,00", descricao: "Primeiro")
+        conferirGastos([("Primeiro", "10,00")], total: "10,00")
+
+        abrir()
+        conferirGastos([("Primeiro", "10,00")], total: "10,00")
+
+        registrar(valor: "20,00", descricao: "Segundo")
+        conferirGastos([("Segundo", "20,00"), ("Primeiro", "10,00")], total: "30,00")
+
+        abrir()
+        conferirGastos([("Segundo", "20,00"), ("Primeiro", "10,00")], total: "30,00")
+    }
 }
