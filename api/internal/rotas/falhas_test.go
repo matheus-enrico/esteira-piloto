@@ -59,19 +59,27 @@ func TestBancoSemResponderDa503(t *testing.T) {
 
 func TestRecusaCorpoInvalidoOuGrande(t *testing.T) {
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
+	prefixo := `{"sala":"azul","inicio":"2027-03-10T09:00","fim":"2027-03-10T10:00"`
+	sufixo := `}`
 	casos := []struct {
 		nome, corpo string
 		codigo      int
 	}{
+		{"vazio", "", http.StatusBadRequest},
 		{"não é JSON", "sala=azul", http.StatusBadRequest},
+		{"exatamente 4 KB", prefixo + strings.Repeat(" ", 4096-len(prefixo)-len(sufixo)) + sufixo, http.StatusCreated},
+		{"um byte acima de 4 KB", `{"sala":"verde","inicio":"2027-03-10T09:00","fim":"2027-03-10T10:00"` + strings.Repeat(" ", 4097-len(prefixo)-1-len(sufixo)) + sufixo, http.StatusRequestEntityTooLarge},
 		{"acima de 4 KB", `{"sala":"` + strings.Repeat("a", 5000) + `"}`, http.StatusRequestEntityTooLarge},
 	}
 	for _, c := range casos {
 		t.Run(c.nome, func(t *testing.T) {
 			codigo, corpo := pedir(t, app, http.MethodPost, "/reservas", c.corpo, map[string]string{"X-Pessoa": "ana"})
 
-			if codigo != c.codigo || !strings.HasPrefix(corpo, `{"erro":`) {
-				t.Fatalf("veio %d %s", codigo, corpo)
+			if codigo != c.codigo {
+				t.Fatalf("veio %d %s, esperava %d", codigo, corpo, c.codigo)
+			}
+			if codigo >= 400 && !strings.HasPrefix(corpo, `{"erro":`) {
+				t.Fatalf("erro fora de JSON: %d %s", codigo, corpo)
 			}
 		})
 	}

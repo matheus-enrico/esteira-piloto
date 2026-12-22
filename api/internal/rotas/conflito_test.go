@@ -24,7 +24,9 @@ func TestRecusaSobreposicaoNaMesmaSalaSemDizerQuemReservou(t *testing.T) {
 		codigo                  int
 	}{
 		{"o mesmo horário", "azul", "2027-03-10T09:00", "2027-03-10T10:30", http.StatusConflict},
-		{"meia hora em comum", "azul", "2027-03-10T10:00", "2027-03-10T11:00", http.StatusConflict},
+		{"meia hora em comum no fim", "azul", "2027-03-10T10:00", "2027-03-10T11:00", http.StatusConflict},
+		{"meia hora em comum no início", "azul", "2027-03-10T08:30", "2027-03-10T09:30", http.StatusConflict},
+		{"envolve a outra inteira", "azul", "2027-03-10T08:00", "2027-03-10T11:00", http.StatusConflict},
 		{"dentro da outra", "azul", "2027-03-10T09:30", "2027-03-10T09:45", http.StatusConflict},
 		{"começa quando a outra termina", "azul", "2027-03-10T10:30", "2027-03-10T11:00", http.StatusCreated},
 		{"termina quando a outra começa", "azul", "2027-03-10T08:00", "2027-03-10T09:00", http.StatusCreated},

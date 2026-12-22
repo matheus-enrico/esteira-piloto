@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"net/url"
 	"strings"
@@ -76,6 +77,62 @@ func TestErroNaoPrevistoDoBancoNaoLevaSQLNemAPessoa(t *testing.T) {
 		if strings.Contains(err.Error(), proibido) {
 			t.Fatalf("o erro %q traz %q", err, proibido)
 		}
+	}
+}
+
+func migracoesComTrava(t *testing.T) fstest.MapFS {
+	t.Helper()
+	pasta := fstest.MapFS{
+		"99999_espera.sql": {Data: []byte("-- +goose Up\nSELECT 1 / (SELECT count(*) FROM liberado);\n")},
+	}
+	entradas, err := fs.ReadDir(dados.Migracoes(), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entradas {
+		conteudo, err := fs.ReadFile(dados.Migracoes(), e.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		pasta[e.Name()] = &fstest.MapFile{Data: conteudo}
+	}
+	return pasta
+}
+
+func TestRecusaConsultarComBancoNoArAntesDaMigracaoTerminar(t *testing.T) {
+	endereco := bancoteste.Endereco(t)
+	direto, err := sql.Open("pgx", endereco)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = direto.Close() })
+	if _, err := direto.ExecContext(t.Context(), "CREATE TABLE liberado (id INT)"); err != nil {
+		t.Fatal(err)
+	}
+	banco, err := dados.Abrir(t.Context(), endereco, migracoesComTrava(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = banco.Close() })
+	time.Sleep(150 * time.Millisecond)
+
+	if banco.Pronto() {
+		t.Fatal("não podia estar pronto antes da migração passar")
+	}
+	if err := banco.NaTravaDaPessoa(t.Context(), "ana", inserir("ana")); !errors.Is(err, negocio.ErrIndisponivel) {
+		t.Fatalf("sem migração terminada veio %v, esperava ErrIndisponivel", err)
+	}
+
+	if _, err := direto.ExecContext(t.Context(), "INSERT INTO liberado VALUES (1)"); err != nil {
+		t.Fatal(err)
+	}
+	for limite := time.Now().Add(3 * time.Second); !banco.Pronto(); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(limite) {
+			t.Fatal("não ficou pronto em 3 s depois de liberar a migração")
+		}
+	}
+	if err := banco.NaTravaDaPessoa(t.Context(), "ana", inserir("ana")); err != nil {
+		t.Fatalf("depois de migrar veio %v", err)
 	}
 }
 
