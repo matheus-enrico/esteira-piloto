@@ -1,7 +1,6 @@
 package rotas_test
 
 import (
-	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -284,41 +283,52 @@ func TestRetryComAChaveDepoisDoHorarioDevolveAReservaOriginal(t *testing.T) {
 	}
 }
 
-func abrirDireto(t *testing.T, endereco string) *sql.DB {
+// cancelarComChave reserva com a chave k1 e cancela pela rota; devolve a resposta original.
+func cancelarComChave(t *testing.T, app http.Handler) (resposta, string) {
 	t.Helper()
-	direto, err := sql.Open("pgx", endereco)
-	if err != nil {
-		t.Fatal(err)
+	codigo, original, texto := reservarComChave(t, app, "ana", "k1", corpoChave)
+	if codigo != http.StatusCreated {
+		t.Fatalf("reservar: %d %s", codigo, texto)
 	}
-	t.Cleanup(func() { _ = direto.Close() })
-	return direto
+	if codigo, corpo := cancelarComo(t, app, "ana", original.ID); codigo != http.StatusNoContent {
+		t.Fatalf("cancelar: %d %s", codigo, corpo)
+	}
+	return original, texto
 }
 
 func TestDepoisDeCancelarAMesmaChaveDevolveAReservaOriginalSemCriarOutra(t *testing.T) {
 	endereco := bancoteste.Endereco(t)
 	app := aplicacao(t, bancoteste.Abrir(t, endereco), agoraPadrao)
-	direto := abrirDireto(t, endereco)
-	_, original, texto := reservarComChave(t, app, "ana", "k1", corpoChave)
-	// Ainda não há rota de cancelar: cancelar é apagar a reserva.
-	if _, err := direto.ExecContext(t.Context(), "DELETE FROM reservas WHERE id = $1", original.ID); err != nil {
-		t.Fatal(err)
-	}
-	// Mesmo com o horário já ocupado por outra pessoa, a chave devolve a reserva original.
-	if codigo, r := reservarComo(t, app, "bia", "azul", "2027-03-10T09:00", "2027-03-10T10:30"); codigo != http.StatusCreated {
-		t.Fatalf("bia: %d %+v", codigo, r)
-	}
+	original, texto := cancelarComChave(t, app)
 
 	codigo, repetida, textoRepetida := reservarComChave(t, app, "ana", "k1", corpoChave)
 
 	if codigo != http.StatusCreated || repetida.ID != original.ID || textoRepetida != texto {
 		t.Fatalf("repetida: %d %s, esperava 201 %s", codigo, textoRepetida, texto)
 	}
-	var reservasDaAna int
-	if err := direto.QueryRowContext(t.Context(), "SELECT count(*) FROM reservas WHERE pessoa = 'ana'").Scan(&reservasDaAna); err != nil {
-		t.Fatal(err)
+	if codigo, lista, texto := listarComo(t, app, "ana"); codigo != http.StatusOK || len(lista) != 0 {
+		t.Fatalf("a repetição recriou a reserva: %d %s", codigo, texto)
 	}
-	if reservasDaAna != 0 {
-		t.Fatalf("a repetição criou %d reserva(s)", reservasDaAna)
+	if n := contarReservas(t, endereco); n != 0 {
+		t.Fatalf("a repetição criou %d reserva(s)", n)
+	}
+	// A reserva devolvida pela chave continua cancelada: cancelar de novo é 404.
+	if codigo, corpo := cancelarComo(t, app, "ana", repetida.ID); codigo != http.StatusNotFound {
+		t.Fatalf("cancelar a devolvida: %d %s", codigo, corpo)
+	}
+}
+
+func TestDepoisDeCancelarAChaveValeMesmoComOHorarioOcupadoEOutroConteudoDa422(t *testing.T) {
+	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
+	_, texto := cancelarComChave(t, app)
+	if codigo, r := reservarComo(t, app, "bia", "azul", "2027-03-10T09:00", "2027-03-10T10:30"); codigo != http.StatusCreated {
+		t.Fatalf("bia: %d %+v", codigo, r)
+	}
+
+	codigo, _, textoRepetida := reservarComChave(t, app, "ana", "k1", corpoChave)
+
+	if codigo != http.StatusCreated || textoRepetida != texto {
+		t.Fatalf("com o horário ocupado: %d %s, esperava 201 %s", codigo, textoRepetida, texto)
 	}
 	if codigo, r, texto := reservarComChave(t, app, "ana", "k1", `{"sala":"verde","inicio":"2027-03-10T09:00","fim":"2027-03-10T10:30"}`); codigo != http.StatusUnprocessableEntity || !strings.Contains(r.Erro, "Chave-Pedido") {
 		t.Fatalf("outro conteúdo: %d %s", codigo, texto)

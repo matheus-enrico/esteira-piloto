@@ -39,9 +39,16 @@ type Transacao interface {
 	GravarChave(ctx context.Context, pessoa, chave string, g ChaveGuardada) error
 }
 
-// Repositorio abre a transação já com a trava da pessoa e faz commit se fn não der erro.
+// Repositorio guarda as reservas. NaTravaDaPessoa abre a transação já com a trava da pessoa e faz commit
+// se fn não der erro; o resto não pega trava. Toda busca filtra pela pessoa: a reserva alheia não aparece.
 type Repositorio interface {
 	NaTravaDaPessoa(ctx context.Context, pessoa string, fn func(tx Transacao) error) error
+	// ListarFuturas devolve as reservas que começam depois de agora, em ordem de início.
+	ListarFuturas(ctx context.Context, pessoa string, agora time.Time) ([]Reserva, error)
+	// ApagarFutura apaga a reserva se ela é da pessoa e começa depois de agora; diz se apagou.
+	ApagarFutura(ctx context.Context, pessoa, id string, agora time.Time) (bool, error)
+	// ExisteDaPessoa diz se a reserva existe e é da pessoa.
+	ExisteDaPessoa(ctx context.Context, pessoa, id string) (bool, error)
 }
 
 // Reservas faz as reservas.

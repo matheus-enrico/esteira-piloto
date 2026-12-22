@@ -21,6 +21,8 @@ const (
 // Reservador é o que a rota precisa das reservas.
 type Reservador interface {
 	Reservar(ctx context.Context, pessoa string, p negocio.Pedido) (negocio.Reserva, error)
+	Listar(ctx context.Context, pessoa string) ([]negocio.Reserva, error)
+	Cancelar(ctx context.Context, pessoa, id string) error
 }
 
 type entradaReserva struct {
@@ -67,13 +69,7 @@ func reservar(reservas Reservador) http.HandlerFunc {
 			responderFalha(w, err)
 			return
 		}
-		responder(w, http.StatusCreated, saidaReserva{
-			ID:     reserva.ID,
-			Sala:   reserva.Sala,
-			Inicio: reserva.Inicio.Format(formatoSaida),
-			Fim:    reserva.Fim.Format(formatoSaida),
-			Pessoa: reserva.Pessoa,
-		})
+		responder(w, http.StatusCreated, paraSaida(reserva))
 	}
 }
 
@@ -124,11 +120,13 @@ func responderFalha(w http.ResponseWriter, err error) {
 		responderErro(w, http.StatusConflict, "a sala já está reservada nesse horário")
 	case errors.Is(err, negocio.ErrLimite):
 		responderErro(w, http.StatusConflict, "você já tem 3 reservas futuras, o máximo permitido")
+	case errors.Is(err, negocio.ErrJaComecou):
+		responderErro(w, http.StatusConflict, "a reserva já começou e não pode ser cancelada")
 	case errors.Is(err, negocio.ErrIndisponivel):
-		slog.Warn("reservar: banco indisponível", "erro", err)
+		slog.Warn("pedido: banco indisponível", "erro", err)
 		responderErro(w, http.StatusServiceUnavailable, "serviço indisponível, tente de novo")
 	default:
-		slog.Error("reservar falhou", "erro", err)
+		slog.Error("pedido falhou", "erro", err)
 		responderErro(w, http.StatusInternalServerError, "erro interno")
 	}
 }
