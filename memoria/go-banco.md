@@ -33,3 +33,4 @@ Migração que já está na `main` não se edita: crie outra.
 
 ## Testes
 - Com o banco de verdade, sem simular. `bancoteste.Novo(t)` dá a cada teste um banco só dele, já com as tabelas.
+- Banco caindo, travando ou cortando no meio: `bancoteste.NovoIntermediario(t, modo)`, com `Mudar` e `CortaAoVer`. Migração presa: `bancoteste.MigracoesComTrava(t)`.

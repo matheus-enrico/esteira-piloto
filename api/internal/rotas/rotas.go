@@ -9,8 +9,9 @@ import (
 	"time"
 )
 
-// Banco é o que as rotas precisam saber dele: se responde.
+// Banco é o que as rotas precisam saber dele: se as migrações já entraram e se responde.
 type Banco interface {
+	Pronto() bool
 	PingContext(ctx context.Context) error
 }
 
@@ -39,6 +40,11 @@ func saude(banco Banco) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancelar := context.WithTimeout(r.Context(), prazoPedido)
 		defer cancelar()
+		// Antes de as migrações entrarem o banco pode responder ao ping, mas as rotas ainda dão 503.
+		if !banco.Pronto() {
+			responder(w, http.StatusServiceUnavailable, map[string]string{"situacao": "iniciando"})
+			return
+		}
 		// O erro já vem traduzido de internal/dados: só código, sem SQL nem endereço.
 		if err := banco.PingContext(ctx); err != nil {
 			slog.Error("banco não respondeu", "erro", err)
