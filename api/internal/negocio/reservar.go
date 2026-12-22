@@ -10,10 +10,13 @@ import (
 type Relogio func() time.Time
 
 // Pedido é o que a pessoa pede, com os horários como chegaram, na hora de Nova York.
+// Com TemChave, Chave é a Chave-Pedido: repetir o pedido com ela devolve a mesma reserva.
 type Pedido struct {
-	Sala   string
-	Inicio string
-	Fim    string
+	Sala     string
+	Inicio   string
+	Fim      string
+	Chave    string
+	TemChave bool
 }
 
 // Reserva é uma reserva gravada.
@@ -31,6 +34,9 @@ type Transacao interface {
 	ContarFuturas(ctx context.Context, pessoa string, agora time.Time) (int, error)
 	TravarSala(ctx context.Context, sala string) error
 	Inserir(ctx context.Context, r Reserva) (string, error)
+	// BuscarChave diz se a pessoa já usou a chave e, se usou, o que ficou guardado.
+	BuscarChave(ctx context.Context, pessoa, chave string) (ChaveGuardada, bool, error)
+	GravarChave(ctx context.Context, pessoa, chave string, g ChaveGuardada) error
 }
 
 // Repositorio abre a transação já com a trava da pessoa e faz commit se fn não der erro.
@@ -50,42 +56,65 @@ func NovasReservas(repo Repositorio, relogio Relogio) *Reservas {
 }
 
 // Reservar grava a reserva se o pedido cumpre as regras.
-// A ordem importa: só o formato antes da transação; as regras de tempo usam o "agora" lido depois da
-// trava da pessoa; a sala é travada por último, depois de contar as futuras.
+// A ordem importa: só o formato antes da transação; a chave é olhada antes das regras de tempo, para o
+// retry de um pedido já gravado não cair nelas; as regras de tempo usam o "agora" lido depois da trava
+// da pessoa; a sala é travada por último, depois de contar as futuras.
 func (s *Reservas) Reservar(ctx context.Context, pessoa string, p Pedido) (Reserva, error) {
 	r, err := lerPedido(pessoa, p)
 	if err != nil {
 		return Reserva{}, err
 	}
+	resumo := resumir(r)
 	err = s.repo.NaTravaDaPessoa(ctx, pessoa, func(tx Transacao) error {
-		agora := s.relogio()
-		if err := conferirTempo(r.Inicio, r.Fim, agora); err != nil {
+		if p.TemChave {
+			guardada, achou, err := tx.BuscarChave(ctx, pessoa, p.Chave)
+			if err != nil {
+				return err
+			}
+			if achou {
+				r, err = respostaGuardada(guardada, resumo)
+				return err
+			}
+		}
+		if err := s.criar(ctx, tx, &r); err != nil {
 			return err
 		}
-		existe, err := tx.SalaExiste(ctx, r.Sala)
-		if err != nil {
-			return err
+		if !p.TemChave {
+			return nil
 		}
-		if !existe {
-			return ErrNaoEncontrada
-		}
-		futuras, err := tx.ContarFuturas(ctx, pessoa, agora)
-		if err != nil {
-			return err
-		}
-		if futuras >= limiteFuturas {
-			return ErrLimite
-		}
-		if err := tx.TravarSala(ctx, r.Sala); err != nil {
-			return err
-		}
-		r.ID, err = tx.Inserir(ctx, r)
-		return err
+		return tx.GravarChave(ctx, pessoa, p.Chave, ChaveGuardada{Resumo: resumo, Reserva: r})
 	})
 	if err != nil {
 		return Reserva{}, err
 	}
 	return r, nil
+}
+
+// criar aplica as regras e insere a reserva, preenchendo o ID.
+func (s *Reservas) criar(ctx context.Context, tx Transacao, r *Reserva) error {
+	agora := s.relogio()
+	if err := conferirTempo(r.Inicio, r.Fim, agora); err != nil {
+		return err
+	}
+	existe, err := tx.SalaExiste(ctx, r.Sala)
+	if err != nil {
+		return err
+	}
+	if !existe {
+		return ErrNaoEncontrada
+	}
+	futuras, err := tx.ContarFuturas(ctx, r.Pessoa, agora)
+	if err != nil {
+		return err
+	}
+	if futuras >= limiteFuturas {
+		return ErrLimite
+	}
+	if err := tx.TravarSala(ctx, r.Sala); err != nil {
+		return err
+	}
+	r.ID, err = tx.Inserir(ctx, *r)
+	return err
 }
 
 const limiteFuturas = 3
@@ -102,6 +131,11 @@ func ValidarPessoa(pessoa string) error {
 func lerPedido(pessoa string, p Pedido) (Reserva, error) {
 	if err := ValidarPessoa(pessoa); err != nil {
 		return Reserva{}, err
+	}
+	if p.TemChave {
+		if err := validarChave(p.Chave); err != nil {
+			return Reserva{}, err
+		}
 	}
 	if !formatoSala.MatchString(p.Sala) {
 		return Reserva{}, ErrNaoEncontrada

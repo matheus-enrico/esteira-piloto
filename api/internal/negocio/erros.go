@@ -8,8 +8,10 @@ var (
 	ErrNaoEncontrada  = errors.New("não encontrada")
 	ErrSobreposicao   = errors.New("horário já reservado na sala")
 	ErrLimite         = errors.New("limite de reservas futuras atingido")
-	ErrIndisponivel   = errors.New("banco indisponível")
-	ErrInterno        = errors.New("erro interno")
+	// ErrChaveOutroConteudo: a Chave-Pedido já foi usada pela pessoa num pedido diferente.
+	ErrChaveOutroConteudo = errors.New("chave já usada com outro conteúdo")
+	ErrIndisponivel       = errors.New("banco indisponível")
+	ErrInterno            = errors.New("erro interno")
 )
 
 // ErrValidacao diz qual regra do pedido não foi cumprida, numa frase que pode ir ao cliente.
