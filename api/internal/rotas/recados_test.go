@@ -103,6 +103,10 @@ func TestRecusaTextoInvalidoSemGravarNemGastarId(t *testing.T) {
 	}{
 		{"texto ausente", `{}`, "texto: escreva o recado"},
 		{"texto nulo", `{"texto": null}`, "texto: deve ser um texto, entre aspas"},
+		{"texto nulo com espaços", "{\n \"texto\" : \t null \n}", "texto: deve ser um texto, entre aspas"},
+		{"texto nulo com outro campo", `{"outro": 1, "texto": null}`, "texto: deve ser um texto, entre aspas"},
+		{"texto válido seguido de nulo", `{"texto": "Comprar pão", "texto": null}`, "texto: deve ser um texto, entre aspas"},
+		{"texto nulo com lixo depois do JSON", `{"texto": null} lixo`, "corpo do pedido deve ser JSON"},
 		{"texto vazio", `{"texto": ""}`, "texto: escreva o recado"},
 		{"só espaços", `{"texto": "  \t\n "}`, "texto: escreva o recado"},
 		{"acima de 280 caracteres", `{"texto": "` + strings.Repeat("é", 281) + `"}`, "texto: use no máximo 280 caracteres"},
@@ -380,5 +384,16 @@ func TestRecusaCorpoQueFalhaNoMeioDaLeituraSemGravar(t *testing.T) {
 	}
 	if lista := listar(t, app); len(lista) != 0 {
 		t.Fatalf("nada devia ser gravado, a lista tem %+v", lista)
+	}
+}
+
+func TestAceitaTextoComPalavraNullOuNumeroEntreAspas(t *testing.T) {
+	for _, texto := range []string{"null", "123"} {
+		t.Run(texto, func(t *testing.T) {
+			recado := lerRecado(t, gravar(t, novaAplicacao(), `{"texto": "`+texto+`"}`))
+			if recado.Texto != texto {
+				t.Fatalf("esperava texto %q, veio %q", texto, recado.Texto)
+			}
+		})
 	}
 }
