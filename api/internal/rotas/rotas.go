@@ -16,7 +16,7 @@ func Novas(servico *negocio.Servico) http.Handler {
 	r := recados{servico: servico}
 	mux.HandleFunc("POST /recados", r.gravar)
 	mux.HandleFunc("GET /recados", r.listar)
-	return mux
+	return errosEmJSON(mux)
 }
 
 func saude(w http.ResponseWriter, _ *http.Request) {

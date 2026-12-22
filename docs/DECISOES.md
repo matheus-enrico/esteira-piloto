@@ -3,6 +3,12 @@
 O que o MAESTRO decidiu sem perguntar, porque o SPEC não respondia. As mais importantes primeiro, em cada versão.
 
 ## versao-1
+### `texto` nulo é tratado como texto errado, e não como texto ausente (#32)
+Dúvida: o SPEC não diz o que responder a `{"texto": null}`. Escolha: 400 com "texto: deve ser um texto, entre aspas", como número ou booleano; campo ausente ou vazio continua "texto: escreva o recado". Motivo: `null` não é texto, e a mensagem diz o que corrigir. Fácil de desfazer: sim.
+
+### O 405 lista os métodos aceitos, e o redirecionamento do endereço limpo continua (#32)
+Dúvida: o SPEC só pede erro em JSON. Escolha: o 405 mantém o cabeçalho `Allow` e a mensagem diz "use GET, HEAD, POST"; endereço com barra dupla ou `..` continua recebendo o 307 do Go para o endereço limpo, sem JSON, por não ser erro. Fácil de desfazer: sim.
+
 ### Busca vazia devolve a lista inteira (#28)
 Dúvida: o SPEC não diz o que `GET /recados?busca=` (sem texto) devolve. Escolha: a lista inteira, como sem o parâmetro. Motivo: texto vazio está contido em todos os recados; é o resultado menos surpreendente. Alternativa: 400. Fácil de desfazer: sim.
 
@@ -19,7 +25,6 @@ Dúvida: o SPEC não diz se corta espaços nas pontas nem se 280 são letras ou 
 Dúvida: `scripts/verificar.sh` não roda os testes com o detector de corrida, e agente não altera `scripts/`. Escolha: DEV e QA rodaram `go test -race` à mão e passou. Fácil de desfazer: sim.
 
 ### Pendências
-- Visto pelo CLIENTE na #28: rota ou método que não existe responde 404/405 em texto, e não em JSON no campo `erro` (SPEC seção 6). Fica para a entrega conferir o produto todo.
 - #29 parada: o aviso `Mural de recados no ar` teria de ser escrito por `scripts/aplicacao.sh`, que agente não altera. O dono decide: mudar o script ele mesmo na ensaio-fim, ou mudar o critério do SPEC (por exemplo, a api escrever o aviso no log).
 - O dono decide se `scripts/verificar.sh` passa a rodar com `-race`, para o porteiro garantir o critério de pedidos ao mesmo tempo.
 - Sugestão do SEC: os recados crescem sem limite na memória enquanto a api roda. Um limite de quantidade ou paginação reduziria o risco de esgotar a memória.

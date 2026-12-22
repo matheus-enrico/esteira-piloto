@@ -85,6 +85,9 @@ func listar(t *testing.T, app http.Handler) []recadoTeste {
 
 func lerErro(t *testing.T, resposta *httptest.ResponseRecorder) string {
 	t.Helper()
+	if tipo := resposta.Header().Get("Content-Type"); tipo != "application/json" {
+		t.Fatalf("esperava Content-Type de JSON no erro, veio %q", tipo)
+	}
 	var corpo struct {
 		Erro string `json:"erro"`
 	}
@@ -99,11 +102,32 @@ func TestRecusaTextoInvalidoSemGravarNemGastarId(t *testing.T) {
 		nome, corpo, erro string
 	}{
 		{"texto ausente", `{}`, "texto: escreva o recado"},
-		{"texto nulo", `{"texto": null}`, "texto: escreva o recado"},
+		{"texto nulo", `{"texto": null}`, "texto: deve ser um texto, entre aspas"},
+		{"texto nulo com espaços", "{\n \"texto\" : \t null \n}", "texto: deve ser um texto, entre aspas"},
+		{"texto nulo com outro campo", `{"outro": 1, "texto": null}`, "texto: deve ser um texto, entre aspas"},
+		{"texto válido seguido de nulo", `{"texto": "Comprar pão", "texto": null}`, "texto: deve ser um texto, entre aspas"},
+		{"texto nulo com lixo depois do JSON", `{"texto": null} lixo`, "corpo do pedido deve ser JSON"},
 		{"texto vazio", `{"texto": ""}`, "texto: escreva o recado"},
 		{"só espaços", `{"texto": "  \t\n "}`, "texto: escreva o recado"},
 		{"acima de 280 caracteres", `{"texto": "` + strings.Repeat("é", 281) + `"}`, "texto: use no máximo 280 caracteres"},
 		{"corpo que não é JSON", `texto`, "corpo do pedido deve ser JSON"},
+		{"corpo número", `123`, "corpo do pedido deve ser JSON"},
+		{"corpo texto solto", `"Comprar pão"`, "corpo do pedido deve ser JSON"},
+		{"corpo lista", `[]`, "corpo do pedido deve ser JSON"},
+		{"corpo booleano", `true`, "corpo do pedido deve ser JSON"},
+		{"corpo nulo", `null`, "texto: escreva o recado"},
+		{"texto que é número", `{"texto": 123}`, "texto: deve ser um texto, entre aspas"},
+		{"texto que é zero", `{"texto": 0}`, "texto: deve ser um texto, entre aspas"},
+		{"texto que é decimal", `{"texto": 1.5}`, "texto: deve ser um texto, entre aspas"},
+		{"texto que é booleano", `{"texto": true}`, "texto: deve ser um texto, entre aspas"},
+		{"texto que é lista", `{"texto": ["a"]}`, "texto: deve ser um texto, entre aspas"},
+		{"texto que é lista vazia", `{"texto": []}`, "texto: deve ser um texto, entre aspas"},
+		{"texto que é objeto", `{"texto": {"a": 1}}`, "texto: deve ser um texto, entre aspas"},
+		{"texto que é objeto vazio", `{"texto": {}}`, "texto: deve ser um texto, entre aspas"},
+		{"texto inválido com outro campo", `{"outro": 1, "texto": false}`, "texto: deve ser um texto, entre aspas"},
+		{"texto número seguido de texto válido", `{"texto": 123, "texto": "Comprar pão"}`, "texto: deve ser um texto, entre aspas"},
+		{"texto válido seguido de número", `{"texto": "Comprar pão", "texto": 123}`, "texto: deve ser um texto, entre aspas"},
+		{"texto número com lixo depois do JSON", `{"texto": 123} lixo`, "corpo do pedido deve ser JSON"},
 	}
 	for _, caso := range casos {
 		t.Run(caso.nome, func(t *testing.T) {
@@ -265,6 +289,7 @@ func TestRecusaCorpoAcimaDe16KBEmBordaEEspacos(t *testing.T) {
 	}{
 		{"16 KB mais 1 byte", prefixo + strings.Repeat("a", limite+1-len(prefixo)-len(sufixo)) + sufixo},
 		{"17 KB com espaços após o JSON", `{"texto": "Comprar pão"}` + strings.Repeat(" ", 17*1024)},
+		{"17 KB com texto que não é texto", `{"texto": 123, "p": "` + strings.Repeat("a", 17*1024) + `"}`},
 	}
 	for _, caso := range recusados {
 		t.Run(caso.nome, func(t *testing.T) {
@@ -359,5 +384,16 @@ func TestRecusaCorpoQueFalhaNoMeioDaLeituraSemGravar(t *testing.T) {
 	}
 	if lista := listar(t, app); len(lista) != 0 {
 		t.Fatalf("nada devia ser gravado, a lista tem %+v", lista)
+	}
+}
+
+func TestAceitaTextoComPalavraNullOuNumeroEntreAspas(t *testing.T) {
+	for _, texto := range []string{"null", "123"} {
+		t.Run(texto, func(t *testing.T) {
+			recado := lerRecado(t, gravar(t, novaAplicacao(), `{"texto": "`+texto+`"}`))
+			if recado.Texto != texto {
+				t.Fatalf("esperava texto %q, veio %q", texto, recado.Texto)
+			}
+		})
 	}
 }
