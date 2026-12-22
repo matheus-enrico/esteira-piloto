@@ -35,3 +35,10 @@ Dúvida: o SPEC não diz. Escolha: a chave continua valendo e devolve 201 com a 
 - **404/405 em texto puro ficaram para a #44:** o CLIENTE apontou nas três passadas; é critério dela, não da #39.
 - **Ambiente das revisões:** a cópia de REVIEW e SEC não tem `go` nem `postgres`, e no SEC o `git diff` falhou (`alternates` apontando para a pasta do Mac): revisaram lendo. O SEC da 1ª volta respondeu com o reserva (`agy --model gemini-helium-xhigh`). Vai para a retro: mexer em `scripts/copia.sh` é do dono.
 - **Sugestões que ficaram para a #41:** `/saude` responde 200 antes de `pronto`; `Migrar()` (não usada pelo servidor) devolve erro cru do goose.
+
+### Chave-Pedido (#40)
+- **`Chave-Pedido` repetida no cabeçalho: 422**, como o `X-Pessoa` repetido (ponto do CRITICO). Fácil de desfazer: sim.
+- **O mesmo pedido é o mesmo conteúdo, e não o mesmo texto:** o resumo usa sala e instantes. `09:00` e `09:00:00` com a mesma chave devolvem a mesma reserva. Alternativa: comparar o corpo cru. Fácil de desfazer: sim.
+- **Pedido recusado (409/422) não grava a chave:** ela fica livre para o mesmo pedido dar certo depois. Fácil de desfazer: sim.
+- **Controles C1 (`U+0080`–`U+009F`) são aceitos na chave:** a arquitetura só proíbe `< 0x20` e `0x7f`, e o Postgres os aceita sem erro. CLIENTE, REVIEW e SEC apontaram como sugestão. Fica para o dono, se quiser restringir. Fácil de desfazer: sim.
+- **Revisão:** o REVIEW de modelo principal não respondeu, e o reserva (`gemini-helium-xhigh`) não conseguiu rodar nada porque a cópia quebrou. O REVIEW aprovou na 2ª tentativa, com `claude` e uma cópia nova. A 1ª passada do CLIENTE foi para um endereço errado, por erro do MAESTRO: não vale. A 2ª aprovou.
