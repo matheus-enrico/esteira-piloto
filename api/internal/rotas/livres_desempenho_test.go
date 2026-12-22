@@ -2,6 +2,7 @@ package rotas_test
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -101,7 +102,16 @@ func pedirTempo(t *testing.T, caminho, pessoa string) (time.Duration, int) {
 		t.Error(err)
 		return 0, 0
 	}
-	_, _ = io.Copy(io.Discard, resposta.Body)
+	corpo, err := io.ReadAll(resposta.Body)
 	_ = resposta.Body.Close()
-	return time.Since(comeco), resposta.StatusCode
+	duracao := time.Since(comeco)
+	if err != nil {
+		t.Error(err)
+		return 0, 0
+	}
+	var lista []struct{ Inicio, Fim string }
+	if resposta.StatusCode == http.StatusOK && json.Unmarshal(corpo, &lista) != nil {
+		t.Errorf("resposta inválida: %s", corpo)
+	}
+	return duracao, resposta.StatusCode
 }
