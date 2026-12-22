@@ -13,6 +13,13 @@ import (
 // TamanhoMaximo é o limite do texto de um recado, em caracteres (SPEC, seção 4.1).
 const TamanhoMaximo = 280
 
+// LimiteRecados é quantos recados o mural guarda; cheio, recusa o novo em vez de
+// apagar o mais antigo, para não sumir recado de ninguém (docs/DECISOES.md).
+const LimiteRecados = 10000
+
+// ErrMuralCheio diz que o mural já tem LimiteRecados recados e não grava mais.
+var ErrMuralCheio = fmt.Errorf("mural cheio: o limite é %d recados", LimiteRecados)
+
 // ErrTextoInvalido marca um texto que o mural não aceita; a mensagem diz o que corrigir.
 var ErrTextoInvalido = errors.New("texto inválido")
 
@@ -45,6 +52,8 @@ type Recado struct {
 
 // Recados é onde os recados ficam guardados.
 type Recados interface {
+	// Gravar devolve ErrMuralCheio, sem gravar nada, quando já há LimiteRecados recados.
+	// A conferência fica com quem guarda para valer também com pedidos simultâneos.
 	Gravar(ctx context.Context, texto string) (Recado, error)
 	Listar(ctx context.Context) ([]Recado, error)
 }

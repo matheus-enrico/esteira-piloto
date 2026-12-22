@@ -20,10 +20,14 @@ type Memoria struct {
 // NovaMemoria cria um mural vazio.
 func NovaMemoria() *Memoria { return &Memoria{agora: time.Now} }
 
-// Gravar guarda o recado com o próximo id.
+// Gravar guarda o recado com o próximo id, ou recusa se o mural estiver cheio.
 func (m *Memoria) Gravar(_ context.Context, texto string) (negocio.Recado, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// Confere dentro da trava: fora dela, pedidos simultâneos passariam do limite.
+	if len(m.recados) >= negocio.LimiteRecados {
+		return negocio.Recado{}, negocio.ErrMuralCheio
+	}
 	m.ultimo++
 	recado := negocio.Recado{ID: m.ultimo, Texto: texto, CriadoEm: m.agora().UTC()}
 	m.recados = append(m.recados, recado)
