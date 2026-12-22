@@ -3,6 +3,7 @@ package rotas
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"time"
@@ -36,13 +37,19 @@ func paraResposta(r negocio.Recado) respostaRecado {
 }
 
 func (rc recados) gravar(w http.ResponseWriter, r *http.Request) {
-	var pedido pedidoRecado
-	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, tamanhoMaximoCorpo)).Decode(&pedido)
+	// Lê o corpo inteiro antes de decodificar: assim o limite vale para todo
+	// o corpo, e json.Unmarshal recusa o que vier depois do primeiro valor.
+	corpo, err := io.ReadAll(http.MaxBytesReader(w, r.Body, tamanhoMaximoCorpo))
 	if _, grande := errors.AsType[*http.MaxBytesError](err); grande {
 		responder(w, http.StatusRequestEntityTooLarge, respostaErro{Erro: "corpo do pedido: use no máximo 16 KB"})
 		return
 	}
 	if err != nil {
+		responder(w, http.StatusBadRequest, respostaErro{Erro: "corpo do pedido: não foi possível ler"})
+		return
+	}
+	var pedido pedidoRecado
+	if err := json.Unmarshal(corpo, &pedido); err != nil {
 		responder(w, http.StatusBadRequest, respostaErro{Erro: "corpo do pedido deve ser JSON"})
 		return
 	}

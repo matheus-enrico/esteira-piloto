@@ -205,3 +205,141 @@ func TestGravacoesAoMesmoTempoNaoPerdemRecadosNemRepetemId(t *testing.T) {
 		vistos[recado.ID] = true
 	}
 }
+
+func TestRecusaCorpoInvalidoSemGravarNemGastarId(t *testing.T) {
+	casos := []struct {
+		nome, corpo string
+	}{
+		{"corpo vazio", ""},
+		{"texto com tipo errado", `{"texto": 123}`},
+		{"JSON que não é objeto", `[]`},
+		{"lixo depois do JSON", `{"texto": "Comprar pão"} lixo`},
+		{"dois JSONs no mesmo corpo", `{"texto": "um"}{"texto": "dois"}`},
+	}
+	for _, caso := range casos {
+		t.Run(caso.nome, func(t *testing.T) {
+			app := novaAplicacao()
+
+			resposta := gravar(t, app, caso.corpo)
+
+			if resposta.Code != http.StatusBadRequest {
+				t.Fatalf("esperava 400, veio %d: %s", resposta.Code, resposta.Body)
+			}
+			if erro := lerErro(t, resposta); erro == "" {
+				t.Fatal("esperava mensagem no campo erro")
+			}
+			if lista := listar(t, app); len(lista) != 0 {
+				t.Fatalf("nada devia ser gravado, a lista tem %+v", lista)
+			}
+			if recado := lerRecado(t, gravar(t, app, `{"texto": "válido"}`)); recado.ID != 1 {
+				t.Fatalf("o pedido inválido não devia gastar id: veio %+v", recado)
+			}
+		})
+	}
+}
+
+func TestAceitaCorpoComExatamente16KB(t *testing.T) {
+	const limite = 16 * 1024
+	prefixo := `{"texto":"ok","p":"`
+	sufixo := `"}`
+	app := novaAplicacao()
+	corpo := prefixo + strings.Repeat("a", limite-len(prefixo)-len(sufixo)) + sufixo
+
+	recado := lerRecado(t, gravar(t, app, corpo))
+
+	if recado.Texto != "ok" {
+		t.Fatalf("texto inesperado: %q", recado.Texto)
+	}
+	if lista := listar(t, app); len(lista) != 1 || lista[0] != recado {
+		t.Fatalf("lista inesperada: %+v", lista)
+	}
+}
+
+func TestRecusaCorpoAcimaDe16KBEmBordaEEspacos(t *testing.T) {
+	const limite = 16 * 1024
+	prefixo := `{"texto":"ok","p":"`
+	sufixo := `"}`
+	recusados := []struct {
+		nome, corpo string
+	}{
+		{"16 KB mais 1 byte", prefixo + strings.Repeat("a", limite+1-len(prefixo)-len(sufixo)) + sufixo},
+		{"17 KB com espaços após o JSON", `{"texto": "Comprar pão"}` + strings.Repeat(" ", 17*1024)},
+	}
+	for _, caso := range recusados {
+		t.Run(caso.nome, func(t *testing.T) {
+			app := novaAplicacao()
+
+			resposta := gravar(t, app, caso.corpo)
+
+			if resposta.Code != http.StatusRequestEntityTooLarge {
+				t.Fatalf("esperava 413, veio %d: %s", resposta.Code, resposta.Body)
+			}
+			if erro := lerErro(t, resposta); erro == "" {
+				t.Fatal("esperava mensagem no campo erro")
+			}
+			if lista := listar(t, app); len(lista) != 0 {
+				t.Fatalf("nada devia ser gravado, a lista tem %+v", lista)
+			}
+			if recado := lerRecado(t, gravar(t, app, `{"texto": "válido"}`)); recado.ID != 1 {
+				t.Fatalf("o pedido recusado não devia gastar id: veio %+v", recado)
+			}
+		})
+	}
+}
+
+func TestAceitaRecadosRepetidosEListaNaOrdem(t *testing.T) {
+	app := novaAplicacao()
+
+	primeiro := lerRecado(t, gravar(t, app, `{"texto": "Comprar pão"}`))
+	segundo := lerRecado(t, gravar(t, app, `{"texto": "Comprar pão"}`))
+
+	if primeiro.ID != 1 || segundo.ID != 2 {
+		t.Fatalf("ids inesperados: %+v, %+v", primeiro, segundo)
+	}
+	lista := listar(t, app)
+	if len(lista) != 2 || lista[0] != segundo || lista[1] != primeiro {
+		t.Fatalf("lista inesperada: %+v", lista)
+	}
+}
+
+func TestLimitesDeTextoComEmojisEEspacoUnicode(t *testing.T) {
+	t.Run("aceita 280 emojis", func(t *testing.T) {
+		texto := strings.Repeat("😀", 280)
+		recado := lerRecado(t, gravar(t, novaAplicacao(), `{"texto": "`+texto+`"}`))
+		if recado.Texto != texto {
+			t.Fatalf("texto gravado diferente do enviado: %d caracteres", len([]rune(recado.Texto)))
+		}
+	})
+
+	recusados := []struct {
+		nome, corpo string
+	}{
+		{"281 emojis", `{"texto": "` + strings.Repeat("😀", 281) + `"}`},
+		{"espaço unicode", `{"texto": "\u00a0"}`},
+	}
+	for _, caso := range recusados {
+		t.Run("recusa "+caso.nome, func(t *testing.T) {
+			app := novaAplicacao()
+			resposta := gravar(t, app, caso.corpo)
+			if resposta.Code != http.StatusBadRequest {
+				t.Fatalf("esperava 400, veio %d: %s", resposta.Code, resposta.Body)
+			}
+			if erro := lerErro(t, resposta); erro == "" {
+				t.Fatal("esperava mensagem no campo erro")
+			}
+			if lista := listar(t, app); len(lista) != 0 {
+				t.Fatalf("nada devia ser gravado, a lista tem %+v", lista)
+			}
+		})
+	}
+}
+
+func TestRotaEMetodoInexistentesSaoRecusados(t *testing.T) {
+	app := novaAplicacao()
+	if resp := pedir(t, app, http.MethodGet, "/nao-existe", nil); resp.Code != http.StatusNotFound {
+		t.Fatalf("esperava 404 para rota inexistente, veio %d", resp.Code)
+	}
+	if resp := pedir(t, app, http.MethodDelete, "/recados", nil); resp.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("esperava 405 para método não suportado, veio %d", resp.Code)
+	}
+}
