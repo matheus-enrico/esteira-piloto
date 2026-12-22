@@ -28,6 +28,8 @@ Migração que já está na `main` não se edita: crie outra.
 - Sempre as versões com contexto: `QueryContext`, `ExecContext`. Depois de um `Query`, confira `rows.Err()`.
 - Mais de uma gravação que precisa valer junta: `BeginTx`, com `defer tx.Rollback()`.
 - O que não pode repetir ou faltar é regra do banco (`UNIQUE`, `NOT NULL`, chave estrangeira). `dados` traduz o erro dele para um erro de `negocio`.
+- Erro de banco ou do goose nunca vai cru para log ou resposta: o texto traz SQL. Só SQLSTATE e nome da restrição.
+- Faixa (`tstzrange`) com `CHECK` exige `NOT lower_inf(...) AND NOT upper_inf(...)`: com o limite `NULL`, os outros `CHECK`s passam.
 
 ## Testes
 - Com o banco de verdade, sem simular. `bancoteste.Novo(t)` dá a cada teste um banco só dele, já com as tabelas.

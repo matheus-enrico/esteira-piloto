@@ -20,7 +20,9 @@ Quem usa define a interface: `negocio` diz do que precisa, `dados` implementa.
 ## Padrões
 - Erro se devolve com contexto: `fmt.Errorf("salvar usuário: %w", err)`. `panic` só para erro de programação.
 - `context.Context` é o primeiro parâmetro do que faz rede ou banco.
-- Corpo de pedido tem tamanho máximo: `http.MaxBytesReader`.
+- Corpo de pedido tem tamanho máximo: `io.ReadAll(http.MaxBytesReader(...))` e só então `json.Unmarshal`. O `json.Decoder` para no `}` e deixa passar sobra além do limite.
+- Cabeçalho de identidade (`X-Pessoa`) se confere antes de ler o corpo, e tem de vir exatamente uma vez.
+- `http.Server` com `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout` e `IdleTimeout`; o prazo do `context` não corta a leitura do corpo.
 
 ## Testes
 - Pela rota, com `httptest`. Casos parecidos viram tabela, com `t.Run`.
