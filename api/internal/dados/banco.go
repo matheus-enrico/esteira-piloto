@@ -101,14 +101,18 @@ func (b *Banco) Close() error {
 	return err
 }
 
-// Migrar aplica os arquivos da pasta que ainda não foram aplicados, em ordem.
+// Migrar aplica os arquivos da pasta que ainda não foram aplicados, em ordem. O erro sai traduzido: o do
+// goose repete o SQL e o nome do arquivo.
 func Migrar(ctx context.Context, banco *sql.DB, pasta fs.FS) error {
 	provedor, err := goose.NewProvider(dialeto, banco, pasta)
 	if errors.Is(err, goose.ErrNoMigrations) {
-		return banco.PingContext(ctx)
+		return traduzir(banco.PingContext(ctx))
 	}
-	if err == nil {
-		_, err = provedor.Up(ctx)
+	if err != nil {
+		return errors.New("migrar: as migrações não puderam ser lidas")
 	}
-	return err
+	if _, err := provedor.Up(ctx); err != nil {
+		return fmt.Errorf("migrar: %w", traduzir(err))
+	}
+	return nil
 }

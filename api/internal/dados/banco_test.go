@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"io"
-	"io/fs"
 	"net"
 	"net/url"
 	"strings"
@@ -80,25 +79,6 @@ func TestErroNaoPrevistoDoBancoNaoLevaSQLNemAPessoa(t *testing.T) {
 	}
 }
 
-func migracoesComTrava(t *testing.T) fstest.MapFS {
-	t.Helper()
-	pasta := fstest.MapFS{
-		"99999_espera.sql": {Data: []byte("-- +goose Up\nSELECT 1 / (SELECT count(*) FROM liberado);\n")},
-	}
-	entradas, err := fs.ReadDir(dados.Migracoes(), ".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range entradas {
-		conteudo, err := fs.ReadFile(dados.Migracoes(), e.Name())
-		if err != nil {
-			t.Fatal(err)
-		}
-		pasta[e.Name()] = &fstest.MapFile{Data: conteudo}
-	}
-	return pasta
-}
-
 func TestRecusaConsultarComBancoNoArAntesDaMigracaoTerminar(t *testing.T) {
 	endereco := bancoteste.Endereco(t)
 	direto, err := sql.Open("pgx", endereco)
@@ -109,7 +89,7 @@ func TestRecusaConsultarComBancoNoArAntesDaMigracaoTerminar(t *testing.T) {
 	if _, err := direto.ExecContext(t.Context(), "CREATE TABLE liberado (id INT)"); err != nil {
 		t.Fatal(err)
 	}
-	banco, err := dados.Abrir(t.Context(), endereco, migracoesComTrava(t))
+	banco, err := dados.Abrir(t.Context(), endereco, bancoteste.MigracoesComTrava(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,4 +177,24 @@ func encaminhar(t *testing.T, porta, destino string) {
 			go func() { _, _ = io.Copy(entrada, saida); _ = entrada.Close() }()
 		}
 	}()
+}
+
+func TestMigrarQueFalhaNaoDevolveOSQL(t *testing.T) {
+	banco, err := sql.Open("pgx", bancoteste.Endereco(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = banco.Close() })
+	pasta := fstest.MapFS{"99999_quebra.sql": {Data: []byte("-- +goose Up\nSELECT segredo_da_coluna FROM tabela_que_nao_existe;\n")}}
+
+	err = dados.Migrar(t.Context(), banco, pasta)
+
+	if !errors.Is(err, negocio.ErrInterno) {
+		t.Fatalf("veio %v, esperava ErrInterno", err)
+	}
+	for _, proibido := range []string{"SELECT", "segredo_da_coluna", "tabela_que_nao_existe", "99999_quebra"} {
+		if strings.Contains(err.Error(), proibido) {
+			t.Fatalf("o erro %q traz %q", err, proibido)
+		}
+	}
 }
