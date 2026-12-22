@@ -6,7 +6,7 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/partes.sh"
 cd "$(git rev-parse --show-toplevel)"
-DESLOCA=${DESLOCA:-0}
+DESLOCA=${DESLOCA:-$PORTAS_DA_COPIA}
 estado="${XDG_CACHE_HOME:-$HOME/.cache}/esteira/aplicacao-$DESLOCA"
 
 parar() {

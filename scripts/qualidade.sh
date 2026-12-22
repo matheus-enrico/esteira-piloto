@@ -100,6 +100,14 @@ while IFS=$'\t' read -r pasta linguagem _ <&3; do
   linha "$pasta: arquivos grandes que cresceram" 0 $grandes "$(maior $grandes 0)"
 done 3< <(partes)
 
+# "Por enquanto" num comentário é problema adiado. Se a causa é de fora do projeto, o link para ela explica e libera.
+COMENTARIO='(//|#|/\*|\*|--|<!--).*\b'
+adiados=$(while IFS=$'\t' read -r pasta linguagem _; do fontes "$pasta" "$linguagem"; done < <(partes) | tr '\n' '\0' |
+  xargs -0 -r git diff -U0 --no-color "$base" HEAD -- 2>/dev/null | grep -E '^\+[^+]' | grep -E -e "$COMENTARIO(TODO|FIXME|HACK|XXX)\b" -e "$COMENTARIO([Gg]ambiarra|[Ww]orkaround|[Pp]or enquanto|[Pp]ara contornar|[Dd]epois (eu )?(arrum|consert|corrig)|([Dd]o not|[Dd]on.t) remove|[Nn]ão remov)" | grep -vE 'https?://' || true)
+n=$(grep -c . <<< "$adiados" || true)
+linha "comentários que adiam o conserto" - "$n" "$(maior "$n" 0)"
+[ "$n" -eq 0 ] || detalhes+=$'\n'"Conserte a causa em vez de explicar por que ficou assim:"$'\n'"$adiados"
+
 echo "$tabela"
 [ -z "$detalhes" ] || printf '\nO que resolver (corrija a causa; não esconda o problema nem mude as regras):%s\n' "$detalhes"
 [ -z "${GITHUB_STEP_SUMMARY:-}" ] || { echo "## Qualidade"; echo; echo "$tabela"; } >> "$GITHUB_STEP_SUMMARY"
