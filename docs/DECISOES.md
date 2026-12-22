@@ -27,6 +27,9 @@ Dúvida: o SPEC não diz se corta espaços nas pontas nem se 280 são letras ou 
 ### Pedidos ao mesmo tempo conferidos com -race à mão (#27)
 Dúvida: `scripts/verificar.sh` não roda os testes com o detector de corrida, e agente não altera `scripts/`. Escolha: DEV e QA rodaram `go test -race` à mão e passou. Fácil de desfazer: sim.
 
+### A entrega da versao-1 teve duas rodadas
+Na primeira, CLIENTE e SEC acharam problemas, que viraram #32 e #33. Na segunda, CLIENTE e SEC aprovaram; o REVIEW reprovou só pela #29, que já estava parada e é do dono. Como é o limite de duas rodadas e não há problema novo, a versão vai para a ensaio-fim com a #29 como pendência.
+
 ### Pendências
 - #29 parada: o aviso `Mural de recados no ar` teria de ser escrito por `scripts/aplicacao.sh`, que agente não altera. O dono decide: mudar o script ele mesmo na ensaio-fim, ou mudar o critério do SPEC (por exemplo, a api escrever o aviso no log).
 - O dono decide se `scripts/verificar.sh` passa a rodar com `-race`, para o porteiro garantir o critério de pedidos ao mesmo tempo.
