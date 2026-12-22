@@ -80,3 +80,20 @@ func (s *Servico) Listar(ctx context.Context) ([]Recado, error) {
 	}
 	return lista, nil
 }
+
+// Buscar devolve os recados que contêm o texto, do mais novo para o mais antigo.
+// Maiúsculas não contam e acentos contam: decisão em docs/DECISOES.md.
+func (s *Servico) Buscar(ctx context.Context, texto string) ([]Recado, error) {
+	lista, err := s.Listar(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("buscar recados: %w", err)
+	}
+	procurado := strings.ToLower(texto)
+	achados := make([]Recado, 0, len(lista))
+	for _, recado := range lista {
+		if strings.Contains(strings.ToLower(recado.Texto), procurado) {
+			achados = append(achados, recado)
+		}
+	}
+	return achados, nil
+}

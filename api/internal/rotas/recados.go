@@ -71,7 +71,15 @@ func (rc recados) gravar(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rc recados) listar(w http.ResponseWriter, r *http.Request) {
-	lista, err := rc.servico.Listar(r.Context())
+	// Só o parâmetro presente liga a busca; ?busca= vazio acha todos (docs/DECISOES.md).
+	consulta := r.URL.Query()
+	var lista []negocio.Recado
+	var err error
+	if consulta.Has("busca") {
+		lista, err = rc.servico.Buscar(r.Context(), consulta.Get("busca"))
+	} else {
+		lista, err = rc.servico.Listar(r.Context())
+	}
 	if err != nil {
 		slog.Error("recados não listados", "erro", err)
 		responder(w, http.StatusInternalServerError, respostaErro{Erro: "não foi possível listar os recados"})

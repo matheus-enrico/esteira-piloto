@@ -3,6 +3,9 @@
 O que o MAESTRO decidiu sem perguntar, porque o SPEC não respondia. As mais importantes primeiro, em cada versão.
 
 ## versao-1
+### Busca vazia devolve a lista inteira (#28)
+Dúvida: o SPEC não diz o que `GET /recados?busca=` (sem texto) devolve. Escolha: a lista inteira, como sem o parâmetro. Motivo: texto vazio está contido em todos os recados; é o resultado menos surpreendente. Alternativa: 400. Fácil de desfazer: sim.
+
 ### Busca não diferencia maiúsculas de minúsculas, e acentos contam (#28)
 Dúvida: o SPEC não diz se "pão" acha "Pão de queijo". Escolha: não diferencia maiúsculas; "pao" não acha "pão". Motivo: o exemplo do SPEC busca "pão" e o natural é achar recados com "Pão". Alternativa: ignorar acentos também. Fácil de desfazer: sim.
 
@@ -16,6 +19,7 @@ Dúvida: o SPEC não diz se corta espaços nas pontas nem se 280 são letras ou 
 Dúvida: `scripts/verificar.sh` não roda os testes com o detector de corrida, e agente não altera `scripts/`. Escolha: DEV e QA rodaram `go test -race` à mão e passou. Fácil de desfazer: sim.
 
 ### Pendências
+- Visto pelo CLIENTE na #28: rota ou método que não existe responde 404/405 em texto, e não em JSON no campo `erro` (SPEC seção 6). Fica para a entrega conferir o produto todo.
 - #29 parada: o aviso `Mural de recados no ar` teria de ser escrito por `scripts/aplicacao.sh`, que agente não altera. O dono decide: mudar o script ele mesmo na ensaio-fim, ou mudar o critério do SPEC (por exemplo, a api escrever o aviso no log).
 - O dono decide se `scripts/verificar.sh` passa a rodar com `-race`, para o porteiro garantir o critério de pedidos ao mesmo tempo.
 - Sugestão do SEC: os recados crescem sem limite na memória enquanto a api roda. Um limite de quantidade ou paginação reduziria o risco de esgotar a memória.
