@@ -27,6 +27,9 @@ func TestRotaInexistenteResponde404EmJSON(t *testing.T) {
 		{http.MethodGet, "/recados/"},
 		{http.MethodGet, "/recados/1?busca=pao"},
 		{http.MethodGet, "/saude/extra"},
+		{http.MethodGet, "/RECADOS"},
+		{http.MethodHead, "/"},
+		{http.MethodHead, "/nao-existe"},
 		{http.MethodPost, "/"},
 		{http.MethodDelete, "/recados/1"},
 		{http.MethodPut, "/nao-existe"},
@@ -64,6 +67,8 @@ func TestMetodoNaoAceitoResponde405EmJSON(t *testing.T) {
 		{http.MethodPut, "/recados", "GET, HEAD, POST"},
 		{http.MethodPatch, "/recados", "GET, HEAD, POST"},
 		{http.MethodOptions, "/recados", "GET, HEAD, POST"},
+		{http.MethodTrace, "/recados", "GET, HEAD, POST"},
+		{http.MethodConnect, "/recados", "GET, HEAD, POST"},
 		{http.MethodDelete, "/recados?busca=pao", "GET, HEAD, POST"},
 		{http.MethodPost, "/saude", "GET, HEAD"},
 		{http.MethodDelete, "/saude", "GET, HEAD"},
@@ -108,6 +113,60 @@ func TestRedirecionamentoDeEnderecoNaoViraErroEmJSON(t *testing.T) {
 			}
 			if strings.Contains(resposta.Body.String(), `"erro"`) {
 				t.Fatalf("redirecionamento 307 não devia devolver erro em JSON: %s", resposta.Body)
+			}
+		})
+	}
+}
+
+func TestPostEmRotaInexistenteResponde404EmJSONSemGravarNemGastarId(t *testing.T) {
+	for _, caminho := range []string{"/recados/", "/recados/1"} {
+		t.Run(caminho, func(t *testing.T) {
+			app := novaAplicacao()
+
+			resposta := pedir(t, app, http.MethodPost, caminho, strings.NewReader(`{"texto": "Comprar pão"}`))
+
+			conferirErroJSON(t, resposta, http.StatusNotFound, "rota não encontrada: confira o endereço")
+			if lista := listar(t, app); len(lista) != 0 {
+				t.Fatalf("nada devia ser gravado, a lista tem %+v", lista)
+			}
+			if recado := lerRecado(t, gravar(t, app, `{"texto": "válido"}`)); recado.ID != 1 {
+				t.Fatalf("rota inexistente não devia gastar id: veio %+v", recado)
+			}
+		})
+	}
+}
+
+func TestMetodoNaoAceitoComCorpoValidoNaoGravaNemGastaId(t *testing.T) {
+	for _, metodo := range []string{http.MethodPut, http.MethodPatch, http.MethodDelete} {
+		t.Run(metodo, func(t *testing.T) {
+			app := novaAplicacao()
+
+			resposta := pedir(t, app, metodo, "/recados", strings.NewReader(`{"texto": "Comprar pão"}`))
+
+			conferirErroJSON(t, resposta, http.StatusMethodNotAllowed, "método não aceito nesta rota: use GET, HEAD, POST")
+			if allow := resposta.Header().Get("Allow"); allow != "GET, HEAD, POST" {
+				t.Fatalf("esperava Allow %q, veio %q", "GET, HEAD, POST", allow)
+			}
+			if lista := listar(t, app); len(lista) != 0 {
+				t.Fatalf("nada devia ser gravado, a lista tem %+v", lista)
+			}
+			if recado := lerRecado(t, gravar(t, app, `{"texto": "válido"}`)); recado.ID != 1 {
+				t.Fatalf("método recusado não devia gastar id: veio %+v", recado)
+			}
+		})
+	}
+}
+
+func TestHeadNasRotasAceitasResponde200ComJSON(t *testing.T) {
+	for _, caminho := range []string{"/recados", "/saude"} {
+		t.Run(caminho, func(t *testing.T) {
+			resposta := pedir(t, novaAplicacao(), http.MethodHead, caminho, nil)
+
+			if resposta.Code != http.StatusOK {
+				t.Fatalf("esperava 200, veio %d", resposta.Code)
+			}
+			if tipo := resposta.Header().Get("Content-Type"); tipo != "application/json" {
+				t.Fatalf("esperava Content-Type de JSON, veio %q", tipo)
 			}
 		})
 	}
