@@ -8,7 +8,7 @@ O estado do trabalho fica no GitHub, em `memoria/` e em `docs/DECISOES.md`, nunc
 Rode `equipe papeis`: ele diz que programa faz cada papel e mostra o comando de recrutar. Recrute só quem faltar em `maestri list`.
 
 O CLIENTE não é recrutado: é o comando `cliente`, que roda num usuário da microVM sem acesso ao código.
-DEV e QA dividem a pasta do projeto: só um escreve de cada vez, e tudo vai para commit antes da revisão. REVIEW, SEC e CRITICO trabalham numa cópia descartável do último commit: por isso revisam enquanto o QA trabalha.
+DEV e QA dividem a pasta do projeto: só um escreve de cada vez, e tudo vai para commit antes da revisão. REVIEW, SEC e CRITICO trabalham numa cópia descartável do último commit: por isso revisam enquanto o QA trabalha. A cópia é refeita a cada pedido e eles já começam nela: não mande rodar `scripts/copia.sh`.
 Todo pedido se basta: diz o papel, a issue e a branch, sem contar com conversa anterior. Por exemplo:
 
     maestri ask "DEV" "Você é o DEV. Leia papeis/DEV.md e siga. Issue #12, branch issue-12-cadastro. Responda em até 10 linhas."
