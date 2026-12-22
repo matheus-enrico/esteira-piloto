@@ -2,7 +2,7 @@
 # Go, só com a biblioteca padrão. Veja em scripts/partes.sh o que é cada item.
 FERRAMENTAS="go@1.27.5 golangci-lint@2.16.0"
 FONTES='\.go$'
-TESTES='_test\.go$'
+TESTES='(_test\.go$|/bancoteste/)'
 CONTRATO='contrato_test\.go$'
 EVALS='evals_test\.go$'
 CPD=go

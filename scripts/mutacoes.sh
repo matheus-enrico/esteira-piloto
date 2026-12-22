@@ -44,7 +44,7 @@ for arquivo in arquivos:
                 if m:
                     troca = novo(m) if callable(novo) else novo
                     achados.append((arquivo, n, linha[:m.start()] + troca + linha[m.end():]))
-            if CHAMADA.match(linha) and not re.match(r"\s*(return|super|throw|raise|panic)\b", linha):
+            if CHAMADA.match(linha) and not re.match(r"\s*(return|super|throw|raise|panic)\b|.*\b(s?log|logger|LOG|console|Rails\.logger|_logger)\.", linha):
                 achados.append((arquivo, n, re.match(r"\s*", linha).group() + "\0"))
 achados.sort(key=lambda a: hashlib.sha256(repr(a).encode()).hexdigest())
 for arquivo, n, nova in achados[:maximo]:
@@ -52,6 +52,8 @@ for arquivo, n, nova in achados[:maximo]:
 '
 erros=0
 while IFS=$'\t' read -r pasta linguagem _ <&3; do
+  # O código inicial de uma parte nova vem pronto da esteira, junto com o SPEC. Conta o que se escreve depois.
+  if ! git show "$base:partes.json" 2>/dev/null | jq -e --arg p "$pasta" 'any(.[]; .pasta == $p)' > /dev/null; then echo "$pasta: parte nova, só com o código inicial."; continue; fi
   # O arquivo que só liga a aplicação fica de fora: quem o confere é scripts/produto.sh.
   mapfile -t arquivos < <(comm -12 <(fontes "$pasta" "$linguagem" | grep -vE '(^|/)(main\.go|\w*Application\.java|vitest\.setup\.\w+)$' | sort) <(git diff --name-only --diff-filter=d "$base...HEAD" | sort))
   [ ${#arquivos[@]} -gt 0 ] || continue

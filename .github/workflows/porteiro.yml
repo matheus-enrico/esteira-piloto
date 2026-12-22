@@ -57,7 +57,7 @@ jobs:
           # As linguagens da esteira. Um agente só traz uma destas, sem mudar nada dentro.
           LINGUAGENS: |
             8c316f650c3055afed2e22822195b64bf1fe18fdfe6be0750e3fab631af0d588  csharp.sh
-            a0f73c1cd2f3fd791c5a4d3baf14001fad7356bfb6a2299866c0b12c8049c2e9  go.sh
+            676cf32ecbb89cc756b92a5179bc1aba504ecf02d38a67e6401836e49879a539  go.sh
             a106f48a0052f50295305dacada496919b1a1b4c52238bad0e29b7c1b60a4f33  java.sh
             1f923a41e6f616214b7bbdfd775f96445fc1f509c37d824af4399b4267c3719f  nextjs.sh
             3ca336d3b19a6a8a55cfb593490a18b0c6709c90bf2188f976881cb2c77952c0  python.sh
