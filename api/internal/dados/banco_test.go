@@ -198,3 +198,47 @@ func TestMigrarQueFalhaNaoDevolveOSQL(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrarComArquivosQueNaoSeLeemNaoDevolveONomeNemOGoose(t *testing.T) {
+	banco, err := sql.Open("pgx", bancoteste.Endereco(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = banco.Close() })
+	// Duas migrações com a mesma versão: o goose recusa ler a pasta e cita os dois arquivos.
+	pasta := fstest.MapFS{
+		"00007_segredo_um.sql":   {Data: []byte("-- +goose Up\nSELECT 1;\n")},
+		"00007_segredo_dois.sql": {Data: []byte("-- +goose Up\nSELECT 2;\n")},
+	}
+
+	err = dados.Migrar(t.Context(), banco, pasta)
+
+	if err == nil {
+		t.Fatal("esperava erro")
+	}
+	for _, proibido := range []string{"segredo", "00007", "goose", "SELECT"} {
+		if strings.Contains(err.Error(), proibido) {
+			t.Fatalf("o erro %q traz %q", err, proibido)
+		}
+	}
+}
+
+func TestMigrarComBancoForaDoArDevolveIndisponivelSemOEndereco(t *testing.T) {
+	banco, err := sql.Open("pgx", "postgres://ninguem:senha-secreta@127.0.0.1:1/nada?connect_timeout=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = banco.Close() })
+	pasta := fstest.MapFS{"00001_um.sql": {Data: []byte("-- +goose Up\nSELECT 1;\n")}}
+
+	err = dados.Migrar(t.Context(), banco, pasta)
+
+	if !errors.Is(err, negocio.ErrIndisponivel) {
+		t.Fatalf("veio %v, esperava ErrIndisponivel", err)
+	}
+	for _, proibido := range []string{"senha-secreta", "127.0.0.1", "goose", "00001"} {
+		if strings.Contains(err.Error(), proibido) {
+			t.Fatalf("o erro %q traz %q", err, proibido)
+		}
+	}
+}
