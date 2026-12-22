@@ -10,6 +10,8 @@ import (
 var (
 	formatoPessoa = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
 	formatoSala   = regexp.MustCompile(`^[a-z]{1,20}$`)
+	// Só a forma com hífens, que é a que a aplicação devolve; as outras que o Postgres aceita dão 404.
+	formatoID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
 
 // Fuso é o dos horários das salas.

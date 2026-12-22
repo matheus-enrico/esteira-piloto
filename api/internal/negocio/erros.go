@@ -8,6 +8,7 @@ var (
 	ErrNaoEncontrada  = errors.New("não encontrada")
 	ErrSobreposicao   = errors.New("horário já reservado na sala")
 	ErrLimite         = errors.New("limite de reservas futuras atingido")
+	ErrJaComecou      = errors.New("reserva já começou")
 	// ErrChaveOutroConteudo: a Chave-Pedido já foi usada pela pessoa num pedido diferente.
 	ErrChaveOutroConteudo = errors.New("chave já usada com outro conteúdo")
 	ErrIndisponivel       = errors.New("banco indisponível")
