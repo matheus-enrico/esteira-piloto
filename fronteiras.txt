@@ -3,3 +3,5 @@
 /internal/dados/ => Sprintf\(.*(SELECT|INSERT|UPDATE|DELETE|WHERE) => SQL nunca é montado com texto: passe os valores como $1, $2.
 /internal/ => time\.Now\( => A hora vem do negocio.Relogio, criado no main.go, para regra e banco usarem o mesmo "agora" e os testes fixarem a hora.
 /internal/dados/ => now\(\)|CURRENT_TIMESTAMP => O "agora" entra na consulta como parâmetro vindo do negocio.Relogio, não do relógio do banco.
+/internal/dados/ => \.(Detail|Message|Hint|Where|InternalQuery)\b => O texto do erro do Postgres traz a linha (pessoa, chave): leia só Code e ConstraintName e traduza para um erro de internal/negocio.
+/internal/(rotas|negocio)/ => jackc/pgx|pgconn => Erro do driver não sai de internal/dados: compare com os erros de internal/negocio.
