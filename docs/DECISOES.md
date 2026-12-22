@@ -48,3 +48,10 @@ Dúvida: o SPEC não diz. Escolha: a chave continua valendo e devolve 201 com a 
 - **Banco da aplicação que não existe dá 500, e não 503.** O CLIENTE só chegou a esse estado porque reiniciou o container em memória e o banco sumiu; numa queda normal os dados ficam. Não reprovou. Alternativa: traduzir o SQLSTATE `3D000` para indisponível. Fácil de desfazer: sim.
 - **Revisão:** QA, REVIEW e SEC responderam com o reserva `claude` (os `agy` não responderam). O comando `cliente` ficou sem cota; o CLIENTE foi recrutado com `claude`, sem isolamento, e aprovou. Não conferiu de fora o corte no meio da gravação nem a barreira das migrações: isso tem teste.
 - **TRIAGEM** apontou `POST /reservas` sem conferir `Pronto()`; `NaTravaDaPessoa` já confere, então não voltou ao DEV.
+
+### Ver e cancelar (#42)
+- **Cancelar apaga a linha** (`DELETE`), como diz a arquitetura, e não marca como cancelada. A `Chave-Pedido` não é tocada e continua devolvendo a reserva original (decisão acima). Fácil de desfazer: sim.
+- **Lista sem desempate:** duas reservas da mesma pessoa no mesmo horário, em salas diferentes, saem em ordem indefinida entre si. O REVIEW sugeriu `ORDER BY lower(periodo), id`; não pediu, ficou como sugestão. Fácil de desfazer: sim.
+- **`GET` e `DELETE` com corpo grande dão 200/204, e não 413** (o corpo é ignorado). Apontado pelo SEC como sugestão; vai para a #44, que trata do limite de 4 KB.
+- **Revisão:** QA, REVIEW e SEC responderam com o programa principal. O `cliente` saiu sem parecer (código 4, não era cota); o CLIENTE foi recrutado com `claude`, sem isolamento, e aprovou.
+- **Esteira atualizada no começo da issue:** a `ensaio-rigor` mudou duas vezes; entrou na versão pelos PRs #49 e #50, com o conflito do `papeis/MAESTRO.md` resolvido pela versão do dono.
