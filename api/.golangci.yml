@@ -1,0 +1,15 @@
+version: "2"
+linters:
+  default: standard
+  enable: [bodyclose, errorlint, gocognit, gocyclo, gosec, noctx, revive, unparam]
+  settings:
+    gocognit: {min-complexity: 15}
+    gocyclo: {min-complexity: 10}
+  exclusions:
+    rules:
+      - {path: 'evals_test\.go$', linters: [gosec], text: 'G304|G703'} # o arquivo do resultado quem diz é a esteira
+formatters:
+  enable: [gofmt, goimports]
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
