@@ -23,7 +23,7 @@ func Novas(banco Banco, reservas Reservador) http.Handler {
 	mux.HandleFunc("GET /reservas", listar(reservas))
 	mux.HandleFunc("DELETE /reservas/{id}", cancelar(reservas))
 	mux.HandleFunc("GET /salas/{sala}/livres", livres(reservas))
-	return mux
+	return casca{mux}
 }
 
 // Servidor monta o servidor HTTP. Os prazos ficam em volta dos 2,5 s de cada pedido: ler cabeçalho e
@@ -43,15 +43,18 @@ func saude(banco Banco) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancelar := context.WithTimeout(r.Context(), prazoPedido)
 		defer cancelar()
+		if !corpoIgnorado(w, r) {
+			return
+		}
 		// Antes de as migrações entrarem o banco pode responder ao ping, mas as rotas ainda dão 503.
 		if !banco.Pronto() {
-			responder(w, http.StatusServiceUnavailable, map[string]string{"situacao": "iniciando"})
+			responder(w, http.StatusServiceUnavailable, map[string]string{"erro": "serviço iniciando, tente de novo", "situacao": "iniciando"})
 			return
 		}
 		// O erro já vem traduzido de internal/dados: só código, sem SQL nem endereço.
 		if err := banco.PingContext(ctx); err != nil {
 			slog.Error("banco não respondeu", "erro", err)
-			responder(w, http.StatusServiceUnavailable, map[string]string{"situacao": "sem banco"})
+			responder(w, http.StatusServiceUnavailable, map[string]string{"erro": "banco não responde, tente de novo", "situacao": "sem banco"})
 			return
 		}
 		responder(w, http.StatusOK, map[string]string{"situacao": "ok"})
