@@ -1,6 +1,7 @@
 package dados
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 
@@ -15,6 +16,10 @@ import (
 func traduzir(err error) error {
 	if err == nil {
 		return nil
+	}
+	// Sem linha não é banco fora do ar: devia ter sido tratado onde aconteceu, então é defeito nosso.
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("sem linha não tratado: %w", negocio.ErrInterno)
 	}
 	var pg *pgconn.PgError
 	if !errors.As(err, &pg) {

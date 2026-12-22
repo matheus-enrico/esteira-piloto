@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/pressly/goose/v3"
 )
 
@@ -33,8 +34,13 @@ type Banco struct {
 }
 
 // Abrir prepara o banco sem esperar que ele responda: as migrações são tentadas em segundo
-// plano, a cada segundo, até entrarem. Só devolve erro se o endereço ou as migrações forem inválidos.
+// plano, a cada segundo, até entrarem ou até o Close. Só devolve erro se o endereço não puder ser lido
+// ou se não houver migrações.
 func Abrir(ctx context.Context, endereco string, migracoes fs.FS) (*Banco, error) {
+	// O texto do erro do pgx pode repetir o endereço, com a senha: não vai adiante.
+	if _, err := pgx.ParseConfig(endereco); err != nil {
+		return nil, errors.New("abrir o banco: endereço inválido em DATABASE_URL")
+	}
 	db, err := sql.Open(driver, endereco)
 	if err != nil {
 		return nil, fmt.Errorf("abrir o banco: %w", err)
@@ -53,7 +59,11 @@ func Abrir(ctx context.Context, endereco string, migracoes fs.FS) (*Banco, error
 	return b, nil
 }
 
+// O ticker é criado antes do laço: uma tentativa travada gasta o prazo de 2 s e a próxima sai no
+// tique já vencido, logo em seguida, em vez de esperar mais 1 s depois dela.
 func (b *Banco) migrarAteConseguir(ctx context.Context, provedor *goose.Provider) {
+	tique := time.NewTicker(esperaMigracao)
+	defer tique.Stop()
 	for {
 		tentativa, cancelar := context.WithTimeout(ctx, prazoMigracao)
 		_, err := provedor.Up(tentativa)
@@ -66,7 +76,7 @@ func (b *Banco) migrarAteConseguir(ctx context.Context, provedor *goose.Provider
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(esperaMigracao):
+		case <-tique.C:
 		}
 	}
 }

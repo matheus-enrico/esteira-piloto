@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"time"
 )
 
 // Banco é o que as rotas precisam saber dele: se responde.
@@ -19,6 +20,19 @@ func Novas(banco Banco, reservas Reservador) http.Handler {
 	mux.HandleFunc("GET /saude", saude(banco))
 	mux.HandleFunc("POST /reservas", reservar(reservas))
 	return mux
+}
+
+// Servidor monta o servidor HTTP. Os prazos ficam em volta dos 2,5 s de cada pedido: ler cabeçalho e
+// corpo cabe em 3 s (um corpo lento não prende o io.ReadAll), e escrever tem folga sobre o prazo da rota.
+func Servidor(endereco string, h http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              endereco,
+		Handler:           h,
+		ReadHeaderTimeout: 2 * time.Second,
+		ReadTimeout:       3 * time.Second,
+		WriteTimeout:      5 * time.Second,
+		IdleTimeout:       30 * time.Second,
+	}
 }
 
 func saude(banco Banco) http.HandlerFunc {

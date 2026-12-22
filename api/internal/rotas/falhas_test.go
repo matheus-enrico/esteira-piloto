@@ -3,6 +3,7 @@ package rotas_test
 import (
 	"bytes"
 	"database/sql"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 
 	"app/internal/dados"
 	"app/internal/dados/bancoteste"
+	"app/internal/rotas"
 )
 
 func TestErroNaoPrevistoDoBancoDa500SemSQLNemPessoaNoCorpoENoLog(t *testing.T) {
@@ -70,6 +72,7 @@ func TestRecusaCorpoInvalidoOuGrande(t *testing.T) {
 		codigo      int
 	}{
 		{"vazio", "", http.StatusUnprocessableEntity},
+		{"null", "null", http.StatusUnprocessableEntity},
 		{"não é JSON", "sala=azul", http.StatusUnprocessableEntity},
 		{"tipo errado", `{"sala":1,"inicio":"2027-03-10T09:00","fim":"2027-03-10T10:00"}`, http.StatusUnprocessableEntity},
 		{"dois JSONs colados", prefixo + sufixo + prefixo + sufixo, http.StatusUnprocessableEntity},
@@ -164,4 +167,55 @@ func mudo(t *testing.T) string {
 		}
 	}()
 	return l.Addr().String()
+}
+
+func TestDoisCabecalhosXPessoaDao401(t *testing.T) {
+	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
+	pedido := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/reservas",
+		strings.NewReader(`{"sala":"azul","inicio":"2027-03-10T09:00","fim":"2027-03-10T10:00"}`))
+	pedido.Header.Add("X-Pessoa", "ana")
+	pedido.Header.Add("X-Pessoa", "INVALIDA!")
+	resposta := httptest.NewRecorder()
+
+	app.ServeHTTP(resposta, pedido)
+
+	if resposta.Code != http.StatusUnauthorized {
+		t.Fatalf("veio %d %s", resposta.Code, resposta.Body.String())
+	}
+}
+
+func TestSaudeNaoExigeXPessoa(t *testing.T) {
+	codigo, corpo := pedir(t, aplicacao(t, bancoteste.Novo(t), agoraPadrao), http.MethodGet, "/saude", "", map[string]string{})
+
+	if codigo != http.StatusOK {
+		t.Fatalf("veio %d %s", codigo, corpo)
+	}
+}
+
+// Um corpo que chega devagar não pode prender a conexão além do prazo do servidor.
+func TestServidorCortaCorpoLento(t *testing.T) {
+	l, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	servidor := rotas.Servidor("", aplicacao(t, bancoteste.Novo(t), agoraPadrao))
+	go func() { _ = servidor.Serve(l) }()
+	t.Cleanup(func() { _ = servidor.Close() })
+	conexao, err := new(net.Dialer).DialContext(t.Context(), "tcp", l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conexao.Close() })
+	comeco := time.Now()
+
+	_, err = io.WriteString(conexao, "POST /reservas HTTP/1.1\r\nHost: x\r\nX-Pessoa: ana\r\nContent-Length: 100\r\n\r\n{\"sala\"")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = conexao.SetReadDeadline(time.Now().Add(10 * time.Second))
+	_, _ = io.ReadAll(conexao)
+
+	if demorou := time.Since(comeco); demorou >= 5*time.Second {
+		t.Fatalf("a conexão ficou presa por %s", demorou)
+	}
 }

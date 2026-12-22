@@ -41,7 +41,7 @@ func reservar(reservas Reservador) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancelar := context.WithTimeout(r.Context(), prazoPedido)
 		defer cancelar()
-		pessoa := r.Header.Get("X-Pessoa")
+		pessoa := umaPessoa(r.Header)
 		// Quem não se identificou recebe 401 antes de qualquer coisa, inclusive de ler o corpo.
 		if err := negocio.ValidarPessoa(pessoa); err != nil {
 			responderFalha(w, err)
@@ -68,23 +68,33 @@ func reservar(reservas Reservador) http.HandlerFunc {
 	}
 }
 
+// umaPessoa exige exatamente um X-Pessoa: com dois, qual valeria seria escolha do servidor, não de quem pede.
+func umaPessoa(h http.Header) string {
+	valores := h.Values("X-Pessoa")
+	if len(valores) != 1 {
+		return ""
+	}
+	return valores[0]
+}
+
 // lerEntrada lê o corpo inteiro antes de decodificar: decodificar direto pararia no fim do objeto e
 // deixaria passar sobra acima de 4 KB ou um segundo JSON colado.
 func lerEntrada(w http.ResponseWriter, r *http.Request) (entradaReserva, int, string) {
-	var entrada entradaReserva
+	var entrada *entradaReserva
 	corpo, err := io.ReadAll(http.MaxBytesReader(w, r.Body, corpoMax))
 	if err != nil {
 		var grande *http.MaxBytesError
 		if errors.As(err, &grande) {
-			return entrada, http.StatusRequestEntityTooLarge, "corpo maior que 4 KB"
+			return entradaReserva{}, http.StatusRequestEntityTooLarge, "corpo maior que 4 KB"
 		}
-		return entrada, http.StatusBadRequest, "corpo não pôde ser lido"
+		return entradaReserva{}, http.StatusBadRequest, "corpo não pôde ser lido"
 	}
-	if err := json.Unmarshal(corpo, &entrada); err != nil {
-		return entrada, http.StatusUnprocessableEntity,
+	// Com ponteiro, "null" fica nil e é recusado como os outros corpos que não são objeto.
+	if err := json.Unmarshal(corpo, &entrada); err != nil || entrada == nil {
+		return entradaReserva{}, http.StatusUnprocessableEntity,
 			`corpo deve ser um único objeto JSON com "sala", "inicio" e "fim" em texto`
 	}
-	return entrada, 0, ""
+	return *entrada, 0, ""
 }
 
 // responderFalha escolhe status e mensagem fixa pelo erro de negocio; o texto do erro nunca vai ao cliente.

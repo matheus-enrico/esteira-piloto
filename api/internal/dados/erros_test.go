@@ -40,6 +40,7 @@ func TestTraduzPelaPresencaDoSQLSTATE(t *testing.T) {
 		{"check", &pgconn.PgError{Code: "23514", ConstraintName: "reservas_duracao"}, negocio.ErrInterno},
 		{"tabela não existe", &pgconn.PgError{Code: "42P01"}, negocio.ErrInterno},
 		{"outra chave estrangeira", &pgconn.PgError{Code: "23503", ConstraintName: "outra"}, negocio.ErrInterno},
+		{"sem linha, que devia ser tratado onde aconteceu", fmt.Errorf("buscar: %w", sql.ErrNoRows), negocio.ErrInterno},
 		{"código vazio", &pgconn.PgError{Code: ""}, negocio.ErrInterno},
 		{"código de um caractere", &pgconn.PgError{Code: "4"}, negocio.ErrInterno},
 		{"sobreposição", &pgconn.PgError{Code: "23P01"}, negocio.ErrSobreposicao},
