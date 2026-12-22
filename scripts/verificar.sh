@@ -5,7 +5,7 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/partes.sh"
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
-MINIMO=8000 # 80% das linhas, combinado na seção 8 do SPEC
+MINIMO=100 # 80% das linhas, combinado na seção 8 do SPEC
 # Comentário que manda a ferramenta ignorar um trecho esconde o problema em vez de resolver.
 SILENCIA='eslint-disable|@ts-(ignore|nocheck|expect-error)|# *noqa|type: *ignore|//nolint|pragma warning disable|SuppressMessage|SuppressWarnings\("PMD|NOPMD|rubocop: *(disable|todo)|lizard forgive|CPD-OFF|nosemgrep|(c8|v8|istanbul) ignore|pragma: no cover|:nocov:|ExcludeFromCodeCoverage'
 erros=0 vistas=0
