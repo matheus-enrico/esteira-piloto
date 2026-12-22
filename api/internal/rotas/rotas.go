@@ -14,9 +14,10 @@ type Banco interface {
 }
 
 // Novas devolve todas as rotas da aplicação.
-func Novas(banco Banco) http.Handler {
+func Novas(banco Banco, reservas Reservador) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /saude", saude(banco))
+	mux.HandleFunc("POST /reservas", reservar(reservas))
 	return mux
 }
 
@@ -37,4 +38,8 @@ func responder(w http.ResponseWriter, codigo int, corpo any) {
 	if err := json.NewEncoder(w).Encode(corpo); err != nil {
 		slog.Error("resposta não enviada", "erro", err)
 	}
+}
+
+func responderErro(w http.ResponseWriter, codigo int, mensagem string) {
+	responder(w, codigo, map[string]string{"erro": mensagem})
 }
