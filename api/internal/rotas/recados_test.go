@@ -85,6 +85,9 @@ func listar(t *testing.T, app http.Handler) []recadoTeste {
 
 func lerErro(t *testing.T, resposta *httptest.ResponseRecorder) string {
 	t.Helper()
+	if tipo := resposta.Header().Get("Content-Type"); tipo != "application/json" {
+		t.Fatalf("esperava Content-Type de JSON no erro, veio %q", tipo)
+	}
 	var corpo struct {
 		Erro string `json:"erro"`
 	}
@@ -104,8 +107,15 @@ func TestRecusaTextoInvalidoSemGravarNemGastarId(t *testing.T) {
 		{"só espaços", `{"texto": "  \t\n "}`, "texto: escreva o recado"},
 		{"acima de 280 caracteres", `{"texto": "` + strings.Repeat("é", 281) + `"}`, "texto: use no máximo 280 caracteres"},
 		{"corpo que não é JSON", `texto`, "corpo do pedido deve ser JSON"},
+		{"corpo número", `123`, "corpo do pedido deve ser JSON"},
+		{"corpo texto solto", `"Comprar pão"`, "corpo do pedido deve ser JSON"},
+		{"corpo lista", `[]`, "corpo do pedido deve ser JSON"},
 		{"texto que é número", `{"texto": 123}`, "texto: deve ser um texto, entre aspas"},
+		{"texto que é decimal", `{"texto": 1.5}`, "texto: deve ser um texto, entre aspas"},
+		{"texto que é booleano", `{"texto": true}`, "texto: deve ser um texto, entre aspas"},
 		{"texto que é lista", `{"texto": ["a"]}`, "texto: deve ser um texto, entre aspas"},
+		{"texto que é objeto", `{"texto": {"a": 1}}`, "texto: deve ser um texto, entre aspas"},
+		{"texto inválido com outro campo", `{"outro": 1, "texto": false}`, "texto: deve ser um texto, entre aspas"},
 	}
 	for _, caso := range casos {
 		t.Run(caso.nome, func(t *testing.T) {

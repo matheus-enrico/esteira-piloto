@@ -19,11 +19,26 @@ func TestRespondeQueEstaNoAr(t *testing.T) {
 }
 
 func TestRotaInexistenteResponde404EmJSON(t *testing.T) {
-	for _, caminho := range []string{"/", "/recados/1"} {
-		t.Run(caminho, func(t *testing.T) {
-			resposta := pedir(t, novaAplicacao(), http.MethodGet, caminho, nil)
+	casos := []struct {
+		metodo, caminho string
+	}{
+		{http.MethodGet, "/"},
+		{http.MethodGet, "/recados/1"},
+		{http.MethodGet, "/recados/"},
+		{http.MethodGet, "/recados/1?busca=pao"},
+		{http.MethodGet, "/saude/extra"},
+		{http.MethodPost, "/"},
+		{http.MethodDelete, "/recados/1"},
+		{http.MethodPut, "/nao-existe"},
+	}
+	for _, caso := range casos {
+		t.Run(caso.metodo+" "+caso.caminho, func(t *testing.T) {
+			resposta := pedir(t, novaAplicacao(), caso.metodo, caso.caminho, nil)
 
 			conferirErroJSON(t, resposta, http.StatusNotFound, "rota não encontrada: confira o endereço")
+			if allow := resposta.Header().Get("Allow"); allow != "" {
+				t.Fatalf("404 não devia mandar Allow, veio %q", allow)
+			}
 		})
 	}
 }
@@ -42,13 +57,57 @@ func conferirErroJSON(t *testing.T, resposta *httptest.ResponseRecorder, codigo 
 }
 
 func TestMetodoNaoAceitoResponde405EmJSON(t *testing.T) {
-	for _, metodo := range []string{http.MethodDelete, http.MethodPut} {
-		t.Run(metodo, func(t *testing.T) {
-			resposta := pedir(t, novaAplicacao(), metodo, "/recados", nil)
+	casos := []struct {
+		metodo, caminho, allow string
+	}{
+		{http.MethodDelete, "/recados", "GET, HEAD, POST"},
+		{http.MethodPut, "/recados", "GET, HEAD, POST"},
+		{http.MethodPatch, "/recados", "GET, HEAD, POST"},
+		{http.MethodOptions, "/recados", "GET, HEAD, POST"},
+		{http.MethodDelete, "/recados?busca=pao", "GET, HEAD, POST"},
+		{http.MethodPost, "/saude", "GET, HEAD"},
+		{http.MethodDelete, "/saude", "GET, HEAD"},
+		{http.MethodPut, "/saude", "GET, HEAD"},
+	}
+	for _, caso := range casos {
+		t.Run(caso.metodo+" "+caso.caminho, func(t *testing.T) {
+			app := novaAplicacao()
+			gravado := lerRecado(t, gravar(t, app, `{"texto": "Comprar pão"}`))
 
-			conferirErroJSON(t, resposta, http.StatusMethodNotAllowed, "método não aceito nesta rota: use GET, HEAD, POST")
-			if permitidos := resposta.Header().Get("Allow"); permitidos != "GET, HEAD, POST" {
-				t.Fatalf("esperava Allow com os métodos aceitos, veio %q", permitidos)
+			resposta := pedir(t, app, caso.metodo, caso.caminho, nil)
+
+			conferirErroJSON(t, resposta, http.StatusMethodNotAllowed, "método não aceito nesta rota: use "+caso.allow)
+			if permitidos := resposta.Header().Get("Allow"); permitidos != caso.allow {
+				t.Fatalf("esperava Allow %q, veio %q", caso.allow, permitidos)
+			}
+			if lista := listar(t, app); len(lista) != 1 || lista[0] != gravado {
+				t.Fatalf("método recusado alterou os recados: %+v", lista)
+			}
+		})
+	}
+}
+
+func TestRedirecionamentoDeEnderecoNaoViraErroEmJSON(t *testing.T) {
+	casos := []struct {
+		metodo, caminho, destino string
+	}{
+		{http.MethodGet, "/x/../recados", "/recados"},
+		{http.MethodGet, "/x/../nao-existe", "/nao-existe"},
+		{http.MethodGet, "//nao-existe", "/nao-existe"},
+		{http.MethodDelete, "//recados", "/recados"},
+	}
+	for _, caso := range casos {
+		t.Run(caso.metodo+" "+caso.caminho, func(t *testing.T) {
+			resposta := pedir(t, novaAplicacao(), caso.metodo, caso.caminho, nil)
+
+			if resposta.Code != http.StatusTemporaryRedirect {
+				t.Fatalf("esperava 307, veio %d: %s", resposta.Code, resposta.Body)
+			}
+			if destino := resposta.Header().Get("Location"); destino != caso.destino {
+				t.Fatalf("esperava Location %q, veio %q", caso.destino, destino)
+			}
+			if strings.Contains(resposta.Body.String(), `"erro"`) {
+				t.Fatalf("redirecionamento 307 não devia devolver erro em JSON: %s", resposta.Body)
 			}
 		})
 	}
