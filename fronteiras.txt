@@ -5,3 +5,4 @@
 /internal/dados/ => now\(\)|CURRENT_TIMESTAMP => O "agora" entra na consulta como parâmetro vindo do negocio.Relogio, não do relógio do banco.
 /internal/dados/ => \.(Detail|Message|Hint|Where|InternalQuery)\b => O texto do erro do Postgres traz a linha (pessoa, chave): leia só Code e ConstraintName e traduza para um erro de internal/negocio.
 /internal/(rotas|negocio)/ => jackc/pgx|pgconn => Erro do driver não sai de internal/dados: compare com os erros de internal/negocio.
+/internal/dados/(?!erros\.go$)[^/]+\.go$ => pgconn\.|SQLSTATE|\.Code\b => Erro do banco se traduz num lugar só, traduzir() em internal/dados/erros.go: chame-a em vez de olhar o código aqui.
