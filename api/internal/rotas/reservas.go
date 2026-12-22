@@ -47,13 +47,22 @@ func reservar(reservas Reservador) http.HandlerFunc {
 			responderFalha(w, err)
 			return
 		}
+		chaves := r.Header.Values("Chave-Pedido")
+		// Com duas chaves, qual valeria seria escolha do servidor, como no X-Pessoa.
+		if len(chaves) > 1 {
+			responderErro(w, http.StatusUnprocessableEntity, "envie o cabeçalho Chave-Pedido uma vez só")
+			return
+		}
 		entrada, codigo, mensagem := lerEntrada(w, r)
 		if codigo != 0 {
 			responderErro(w, codigo, mensagem)
 			return
 		}
-		reserva, err := reservas.Reservar(ctx, pessoa,
-			negocio.Pedido{Sala: entrada.Sala, Inicio: entrada.Inicio, Fim: entrada.Fim})
+		pedido := negocio.Pedido{Sala: entrada.Sala, Inicio: entrada.Inicio, Fim: entrada.Fim}
+		if len(chaves) == 1 {
+			pedido.Chave, pedido.TemChave = chaves[0], true
+		}
+		reserva, err := reservas.Reservar(ctx, pessoa, pedido)
 		if err != nil {
 			responderFalha(w, err)
 			return
@@ -103,6 +112,9 @@ func responderFalha(w http.ResponseWriter, err error) {
 	switch {
 	case errors.As(err, &validacao):
 		responderErro(w, http.StatusUnprocessableEntity, validacao.Regra)
+	case errors.Is(err, negocio.ErrChaveOutroConteudo):
+		responderErro(w, http.StatusUnprocessableEntity,
+			"essa Chave-Pedido já foi usada num pedido diferente: use outra chave para um pedido novo")
 	case errors.Is(err, negocio.ErrPessoaInvalida):
 		responderErro(w, http.StatusUnauthorized,
 			"cabeçalho X-Pessoa ausente ou inválido: use de 1 a 40 letras minúsculas, números ou hífen")

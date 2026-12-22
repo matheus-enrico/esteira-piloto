@@ -3,6 +3,7 @@ package dados
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -72,4 +73,29 @@ func (t transacao) Inserir(ctx context.Context, r negocio.Reserva) (string, erro
 		return "", fmt.Errorf("inserir reserva: %w", traduzir(err))
 	}
 	return id, nil
+}
+
+func (t transacao) BuscarChave(ctx context.Context, pessoa, chave string) (negocio.ChaveGuardada, bool, error) {
+	g := negocio.ChaveGuardada{Reserva: negocio.Reserva{Pessoa: pessoa}}
+	err := t.tx.QueryRowContext(ctx,
+		"SELECT resumo, reserva_id, sala, lower(periodo), upper(periodo) FROM chaves WHERE pessoa = $1 AND chave = $2",
+		pessoa, chave).Scan(&g.Resumo, &g.Reserva.ID, &g.Reserva.Sala, &g.Reserva.Inicio, &g.Reserva.Fim)
+	if errors.Is(err, sql.ErrNoRows) {
+		return negocio.ChaveGuardada{}, false, nil
+	}
+	if err != nil {
+		return negocio.ChaveGuardada{}, false, fmt.Errorf("buscar chave: %w", traduzir(err))
+	}
+	return g, true, nil
+}
+
+// GravarChave guarda a resposta inteira, e não só o id: a chave continua valendo depois do cancelamento.
+func (t transacao) GravarChave(ctx context.Context, pessoa, chave string, g negocio.ChaveGuardada) error {
+	_, err := t.tx.ExecContext(ctx,
+		"INSERT INTO chaves (pessoa, chave, resumo, reserva_id, sala, periodo) VALUES ($1, $2, $3, $4, $5, tstzrange($6, $7, '[)'))",
+		pessoa, chave, g.Resumo, g.Reserva.ID, g.Reserva.Sala, g.Reserva.Inicio, g.Reserva.Fim)
+	if err != nil {
+		return fmt.Errorf("gravar chave: %w", traduzir(err))
+	}
+	return nil
 }
