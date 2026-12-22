@@ -227,9 +227,19 @@ func chamar(t *testing.T, app http.Handler, metodo, caminho, corpo string, cabec
 func corpoDe(r *httptest.ResponseRecorder) string { return strings.TrimSpace(r.Body.String()) }
 
 func TestCaminhoComBarraDobradaContinuaRedirecionando(t *testing.T) {
-	resposta := chamar(t, aplicacao(t, bancoteste.Novo(t), agoraPadrao), http.MethodGet, "/salas//azul/livres", "", nil)
+	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
+	casos := []struct{ caminho, destino string }{
+		{"/salas//azul/livres", "/salas/azul/livres"},
+		{"/nada//x", "/nada/x"},
+		{"/reservas/a/../b", "/reservas/b"},
+	}
+	for _, c := range casos {
+		t.Run(c.caminho, func(t *testing.T) {
+			resposta := chamar(t, app, http.MethodGet, c.caminho, "", nil)
 
-	if resposta.Code != http.StatusTemporaryRedirect || resposta.Header().Get("Location") != "/salas/azul/livres" {
-		t.Fatalf("veio %d Location=%q", resposta.Code, resposta.Header().Get("Location"))
+			if resposta.Code != http.StatusTemporaryRedirect || resposta.Header().Get("Location") != c.destino {
+				t.Fatalf("veio %d Location=%q", resposta.Code, resposta.Header().Get("Location"))
+			}
+		})
 	}
 }
