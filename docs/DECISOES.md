@@ -2,11 +2,20 @@
 
 O que o MAESTRO decidiu sem perguntar, porque o SPEC não respondia. As mais importantes primeiro, em cada versão.
 
-<!-- Formato:
 ## versao-1
-### Saldo sai como texto, e não número (#4)
-Dúvida: ... Escolha: ... Motivo: ... Alternativa: ... Fácil de desfazer: sim.
+### Busca não diferencia maiúsculas de minúsculas, e acentos contam (#28)
+Dúvida: o SPEC não diz se "pão" acha "Pão de queijo". Escolha: não diferencia maiúsculas; "pao" não acha "pão". Motivo: o exemplo do SPEC busca "pão" e o natural é achar recados com "Pão". Alternativa: ignorar acentos também. Fácil de desfazer: sim.
+
+### Corpo acima de 16 KB responde 413, e não 400 (#27)
+Dúvida: o SPEC só diz que é recusado. Escolha: 413, com o motivo no campo `erro`. Motivo: é o código HTTP próprio para corpo grande demais. Alternativa: 400. Fácil de desfazer: sim.
+
+### Texto gravado como veio, e o limite de 280 conta letras (#27)
+Dúvida: o SPEC não diz se corta espaços nas pontas nem se 280 são letras ou bytes. Escolha: grava como veio; 280 letras (um acento ou emoji conta como uma). Motivo: não mudar o que a pessoa escreveu; contar como ela conta. Fácil de desfazer: sim.
+
+### Pedidos ao mesmo tempo conferidos com -race à mão (#27)
+Dúvida: `scripts/verificar.sh` não roda os testes com o detector de corrida, e agente não altera `scripts/`. Escolha: DEV e QA rodaram `go test -race` à mão e passou. Fácil de desfazer: sim.
 
 ### Pendências
-- #8 parada: o que falta, e o que o dono precisa decidir.
--->
+- #29 parada: o aviso `Mural de recados no ar` teria de ser escrito por `scripts/aplicacao.sh`, que agente não altera. O dono decide: mudar o script ele mesmo na ensaio-fim, ou mudar o critério do SPEC (por exemplo, a api escrever o aviso no log).
+- O dono decide se `scripts/verificar.sh` passa a rodar com `-race`, para o porteiro garantir o critério de pedidos ao mesmo tempo.
+- Sugestão do SEC: os recados crescem sem limite na memória enquanto a api roda. Um limite de quantidade ou paginação reduziria o risco de esgotar a memória.

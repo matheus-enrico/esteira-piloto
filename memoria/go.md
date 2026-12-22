@@ -20,7 +20,7 @@ Quem usa define a interface: `negocio` diz do que precisa, `dados` implementa.
 ## Padrões
 - Erro se devolve com contexto: `fmt.Errorf("salvar usuário: %w", err)`. `panic` só para erro de programação.
 - `context.Context` é o primeiro parâmetro do que faz rede ou banco.
-- Corpo de pedido tem tamanho máximo: `http.MaxBytesReader`.
+- Corpo de pedido tem tamanho máximo: `io.ReadAll(http.MaxBytesReader(...))` e depois `json.Unmarshal`. Nunca `json.NewDecoder` direto no corpo: ver [[licoes/2026-12-json-decoder-nao-le-o-corpo-todo]].
 
 ## Testes
 - Pela rota, com `httptest`. Casos parecidos viram tabela, com `t.Run`.
