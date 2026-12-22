@@ -6,6 +6,8 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/partes.sh"
 [[ ${1:-} =~ ^[A-Z]+$ ]] || { echo "Uso: scripts/copia.sh <NOME>" >&2; exit 1; }
 cd "$(git rev-parse --show-toplevel)"
+# Rodar daqui de dentro apagaria a cópia em uso: no primeiro ensaio com ela, um revisor fez isso e ficou sem nada.
+case $PWD in "$HOME"/revisao/*) echo "$PWD já é a cópia, com a issue em PEDIDO.md. Trabalhe aqui." >&2; echo "$PWD"; exit 0 ;; esac
 [ -z "$(git status --porcelain)" ] || { echo "Há mudança sem commit: a cópia só leva o que está no commit." >&2; exit 1; }
 pasta=$HOME/revisao/$1 base=$(git rev-parse "$(base_da_mudanca)") commit=$(git rev-parse HEAD)
 rm -rf "$pasta"

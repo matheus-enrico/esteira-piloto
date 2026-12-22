@@ -26,6 +26,7 @@ Crie as issues na ordem: primeiro as que não dependem de nenhuma.
 Antes de criar as issues, percorra cada critério de aceite da seção 4 e cada item de "Pronto quando" do SPEC:
 - critério sem issue: falta issue;
 - issue sem critério: ou está sobrando, ou é preparação de outra. Diga qual.
+- ponto do CRITICO que você aceitou: vira critério de aceite da issue em que cai, com o jeito de conferir. O DEV só lê a issue: o que fica em `docs/DECISOES.md` volta depois como reprovação;
 - critério que não diz como se confere: escreva na issue como será. Sem jeito confiável, chame o dono antes de criar.
 
 ## O que avisar ao dono
