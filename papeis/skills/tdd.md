@@ -17,6 +17,9 @@ Correção de erro começa igual: primeiro um teste que reproduz o erro.
 ## Onde testar
 No lugar que a issue diz em "Onde testar". Se ela não disser, use a entrada mais de fora que exista, em geral a rota ou a tela. Teste de unidade só para regra com muitos casos.
 
+## Quando um exemplo não basta
+Dois ao mesmo tempo, sequência de estados, conta com dinheiro ou data, texto que chega de fora: ali o erro mora na combinação que ninguém imaginou. Escreva a regra que vale sempre ("nunca há duas reservas no mesmo horário") e um teste que sorteia centenas de sequências e a confere depois de cada passo. Mostre a semente do sorteio na falha, para dar para repetir. Use o que a linguagem já traz ou um sorteio simples: biblioteca nova, só se o projeto já tiver.
+
 ## O que é um bom teste
 - Diz o que o sistema faz, não como. Se o código mudar por dentro e o comportamento for o mesmo, o teste continua passando.
 - O resultado esperado é um valor escrito à mão, vindo do SPEC. Se o teste refaz a conta do código, ele nunca falha.

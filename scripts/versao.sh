@@ -64,6 +64,8 @@ case ${1:-} in
     for origem in "origin/$versao" origin/ensaio-rigor; do
       git merge -q --no-edit "$origem" || morre "resolva o conflito com $origem, faça o commit e rode de novo"
     done
+    [ -s nunca.txt ] || morre "falta nunca.txt: o ARQUITETO escreve o que nunca pode acontecer e a prova de cada regra (papeis/ARQUITETO.md), numa issue da $versao. Se não há nenhuma, uma linha começando com # diz por quê"
+    scripts/promessas.sh tudo || morre "regra de nunca.txt sem conferência: vira issue da $versao antes da entrega"
     git push -q -u origin "$ramo"
     base ensaio-rigor
     echo "Pronta a $ramo, com a $versao e a ensaio-rigor. As revisões agora comparam com a ensaio-rigor."

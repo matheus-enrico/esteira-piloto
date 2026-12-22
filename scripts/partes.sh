@@ -42,6 +42,11 @@ na_parte() (
 )
 valor() { printf '%s' "${!1:-}"; } # na_parte web nextjs valor TRAVA
 
+# Numa cópia de revisão (scripts/copia.sh), cada revisor usa portas suas, para um não derrubar a aplicação do outro.
+case $PWD/ in "$HOME"/revisao/REVIEW/*) PORTAS_DA_COPIA=1000 ;; "$HOME"/revisao/SEC/*) PORTAS_DA_COPIA=2000 ;; "$HOME"/revisao/CRITICO/*) PORTAS_DA_COPIA=3000 ;; *) PORTAS_DA_COPIA=0 ;; esac
+# Anota na cópia o que o revisor rodou de verdade. Quem aprova sem ter rodado nada não vale.
+registra() { ! [[ $PWD/ == "$HOME"/revisao/* ]] || printf '%s\t%s\n' "$(date +%H:%M:%S)" "$*" >> "$(git rev-parse --git-dir)/esteira-rodou"; }
+
 # Com o que a mudança se compara: a versão em preparação (scripts/versao.sh) ou, sem ela, a ensaio-rigor.
 base_da_mudanca() { if git rev-parse -q --verify esteira/base >/dev/null; then echo esteira/base; else echo origin/ensaio-rigor; fi; }
 

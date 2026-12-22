@@ -36,6 +36,7 @@ done < <(partes)
 
 if [ $erros -eq 0 ] && [ -z "${1:-}" ]; then "$ESTEIRA_SCRIPTS/contrato.sh" || erros=1; fi
 
+registra verificar "${1:-tudo}"
 if [ $vistas -eq 0 ]; then
   [ -z "${1:-}" ] || { echo "Não existe a parte $1 em partes.json."; exit 1; }
   echo "O projeto ainda não tem código: partes.json está vazio."
