@@ -104,6 +104,8 @@ func TestRecusaTextoInvalidoSemGravarNemGastarId(t *testing.T) {
 		{"só espaços", `{"texto": "  \t\n "}`, "texto: escreva o recado"},
 		{"acima de 280 caracteres", `{"texto": "` + strings.Repeat("é", 281) + `"}`, "texto: use no máximo 280 caracteres"},
 		{"corpo que não é JSON", `texto`, "corpo do pedido deve ser JSON"},
+		{"texto que é número", `{"texto": 123}`, "texto: deve ser um texto, entre aspas"},
+		{"texto que é lista", `{"texto": ["a"]}`, "texto: deve ser um texto, entre aspas"},
 	}
 	for _, caso := range casos {
 		t.Run(caso.nome, func(t *testing.T) {

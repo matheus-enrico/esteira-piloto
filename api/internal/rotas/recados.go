@@ -50,6 +50,11 @@ func (rc recados) gravar(w http.ResponseWriter, r *http.Request) {
 	}
 	var pedido pedidoRecado
 	if err := json.Unmarshal(corpo, &pedido); err != nil {
+		// Field vem vazio quando o corpo inteiro não é objeto (ex.: `[]`); aí o erro é do corpo, não do texto.
+		if errTipo, tipoErrado := errors.AsType[*json.UnmarshalTypeError](err); tipoErrado && errTipo.Field == "texto" {
+			responder(w, http.StatusBadRequest, respostaErro{Erro: "texto: deve ser um texto, entre aspas"})
+			return
+		}
 		responder(w, http.StatusBadRequest, respostaErro{Erro: "corpo do pedido deve ser JSON"})
 		return
 	}
