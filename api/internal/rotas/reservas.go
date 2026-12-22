@@ -23,6 +23,7 @@ type Reservador interface {
 	Reservar(ctx context.Context, pessoa string, p negocio.Pedido) (negocio.Reserva, error)
 	Listar(ctx context.Context, pessoa string) ([]negocio.Reserva, error)
 	Cancelar(ctx context.Context, pessoa, id string) error
+	Livres(ctx context.Context, pessoa, sala, dia string) ([]negocio.Intervalo, error)
 }
 
 type entradaReserva struct {

@@ -49,6 +49,9 @@ type Repositorio interface {
 	ApagarFutura(ctx context.Context, pessoa, id string, agora time.Time) (bool, error)
 	// ExisteDaPessoa diz se a reserva existe e é da pessoa.
 	ExisteDaPessoa(ctx context.Context, pessoa, id string) (bool, error)
+	// OcupadosDaSala diz se a sala existe e devolve, em ordem, os trechos reservados nela que tocam
+	// [inicio, fim). Sem pessoa: quem pede os livres não pode saber quem reservou.
+	OcupadosDaSala(ctx context.Context, sala string, inicio, fim time.Time) (bool, []Intervalo, error)
 }
 
 // Reservas faz as reservas.

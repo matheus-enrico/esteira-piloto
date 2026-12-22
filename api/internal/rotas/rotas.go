@@ -22,6 +22,7 @@ func Novas(banco Banco, reservas Reservador) http.Handler {
 	mux.HandleFunc("POST /reservas", reservar(reservas))
 	mux.HandleFunc("GET /reservas", listar(reservas))
 	mux.HandleFunc("DELETE /reservas/{id}", cancelar(reservas))
+	mux.HandleFunc("GET /salas/{sala}/livres", livres(reservas))
 	return mux
 }
 
