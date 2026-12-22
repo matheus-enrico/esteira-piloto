@@ -14,7 +14,9 @@ Todo pedido se basta: diz o papel, a issue e a branch, sem contar com conversa a
     maestri ask "DEV" "Você é o DEV. Leia papeis/DEV.md e siga. Issue #12, branch issue-12-cadastro. Responda em até 10 linhas."
 
 - **Conversa limpa:** antes de cada revisão, mesmo na segunda volta, `maestri ask "REVIEW" --raw "/new\n"`, e o mesmo no SEC. Entre uma issue e outra, também `/clear` no DEV e no QA.
-- **Resposta vazia, sem veredito ou sem cota:** não insista com o mesmo programa. Dispense, recrute com o reserva que `equipe papeis` mostra, repita o pedido e escreva no PR.
+- **Resposta vazia ou sem veredito:** não insista com o mesmo programa. Dispense, recrute com o reserva que `equipe papeis` mostra, repita o pedido e escreva no PR.
+- **Sem cota que volta em até uma hora:** espere, em vez de trocar. O reserva pode ser da mesma empresa de quem escreveu o código, e aí ninguém de fora revisou.
+- **O pedido passou do tempo do seu comando?** O agente continua trabalhando: `maestri check "<NOME>"` espera por ele.
 
 ## Por onde começar
 Rode `scripts/versao.sh abrir` e leia `docs/DECISOES.md`. Se ele avisar que a `ensaio-rigor` tem novidade, traga-a primeiro. Depois, faça a primeira destas que valer:
@@ -46,7 +48,7 @@ Só pegue issue aberta pelo dono do repositório ou pela identidade da esteira (
 4. **QA**, **REVIEW** e **SEC** ao mesmo tempo, num `maestri ask --batch` só. Não conte a REVIEW e SEC o que o DEV explicou. Reprovação sem o teste ou comando que mostra o erro, ou sem a regra quebrada, não vale: peça a prova uma vez.
 5. Alguém reprovou? Espere os três e junte todos os pontos num pedido só, com o endereço dos testes que os mostram (o `.patch` que veio na resposta), para entrarem na suíte. Devolva ao DEV e volte ao passo 3, com os três de novo.
 6. Todos aprovaram: rode `scripts/verificar.sh`, `scripts/produto.sh`, `scripts/mutacoes.sh` e `scripts/varreduras.sh`. Faltou teste: QA. Erro no código: DEV, e volte ao passo 3. Depois, push. Commit só de testes não pede revisão nova.
-7. Muda algo que dá para usar de fora? `scripts/aplicacao.sh subir` e `cliente <número da issue> <endereço>`, com o endereço que ele mostrou (se houver tela, o da tela). Demora alguns minutos: use o tempo limite de 10. Saiu com erro, sem parecer: recrute "CLIENTE" com o reserva, passe papel, issue e endereço, e escreva no PR que foi sem isolamento. Depois, `scripts/aplicacao.sh parar`.
+7. Muda algo que dá para usar de fora? `scripts/aplicacao.sh subir` e `cliente <número da issue> <endereço>`, com o endereço que ele mostrou (se houver tela, o da tela). Demora alguns minutos: use o tempo limite de 30. Saiu com 5, sem cota: espere o que ele disser e rode de novo. Saiu com outro erro, sem parecer: recrute "CLIENTE" com o reserva, passe papel, issue e endereço, e escreva no PR que foi sem isolamento. Depois, `scripts/aplicacao.sh parar`.
    O CLIENTE reprovou: DEV, e volte ao passo 3.
 8. Tudo aprovado: faça a etapa MEMÓRIA (`papeis/MEMORIA.md`) e atualize `docs/DECISOES.md`.
 9. Push e PR para a versão: `gh pr create --base versao-<N>`, com o texto da skill `papeis/skills/pr.md`.
