@@ -10,3 +10,4 @@ Dúvida: ... Escolha: ... Motivo: ... Alternativa: ... Fácil de desfazer: sim.
 ### Pendências
 - #8 parada: o que falta, e o que o dono precisa decidir.
 -->
+y
