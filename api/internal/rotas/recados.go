@@ -1,0 +1,86 @@
+package rotas
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"app/internal/negocio"
+)
+
+// tamanhoMaximoCorpo é o limite do corpo do pedido (SPEC, seção 7).
+const tamanhoMaximoCorpo = 16 * 1024
+
+type recados struct {
+	servico *negocio.Servico
+}
+
+type pedidoRecado struct {
+	Texto *string `json:"texto"`
+}
+
+type respostaRecado struct {
+	ID       int64  `json:"id"`
+	Texto    string `json:"texto"`
+	CriadoEm string `json:"criadoEm"`
+}
+
+type respostaErro struct {
+	Erro string `json:"erro"`
+}
+
+func paraResposta(r negocio.Recado) respostaRecado {
+	return respostaRecado{ID: r.ID, Texto: r.Texto, CriadoEm: r.CriadoEm.UTC().Format(time.RFC3339Nano)}
+}
+
+func (rc recados) gravar(w http.ResponseWriter, r *http.Request) {
+	// Lê o corpo inteiro antes de decodificar: assim o limite vale para todo
+	// o corpo, e json.Unmarshal recusa o que vier depois do primeiro valor.
+	corpo, err := io.ReadAll(http.MaxBytesReader(w, r.Body, tamanhoMaximoCorpo))
+	if _, grande := errors.AsType[*http.MaxBytesError](err); grande {
+		responder(w, http.StatusRequestEntityTooLarge, respostaErro{Erro: "corpo do pedido: use no máximo 16 KB"})
+		return
+	}
+	if err != nil {
+		responder(w, http.StatusBadRequest, respostaErro{Erro: "corpo do pedido: não foi possível ler"})
+		return
+	}
+	var pedido pedidoRecado
+	if err := json.Unmarshal(corpo, &pedido); err != nil {
+		responder(w, http.StatusBadRequest, respostaErro{Erro: "corpo do pedido deve ser JSON"})
+		return
+	}
+	texto := ""
+	if pedido.Texto != nil {
+		texto = *pedido.Texto
+	}
+	recado, err := rc.servico.Gravar(r.Context(), texto)
+	if errors.Is(err, negocio.ErrTextoInvalido) {
+		responder(w, http.StatusBadRequest, respostaErro{Erro: err.Error()})
+		return
+	}
+	if err != nil {
+		slog.Error("recado não gravado", "erro", err)
+		responder(w, http.StatusInternalServerError, respostaErro{Erro: "não foi possível gravar o recado"})
+		return
+	}
+	responder(w, http.StatusCreated, paraResposta(recado))
+}
+
+func (rc recados) listar(w http.ResponseWriter, r *http.Request) {
+	lista, err := rc.servico.Listar(r.Context())
+	if err != nil {
+		slog.Error("recados não listados", "erro", err)
+		responder(w, http.StatusInternalServerError, respostaErro{Erro: "não foi possível listar os recados"})
+		return
+	}
+	// Começa com make para a lista vazia sair como [] e não como null.
+	corpo := make([]respostaRecado, 0, len(lista))
+	for _, recado := range lista {
+		corpo = append(corpo, paraResposta(recado))
+	}
+	responder(w, http.StatusOK, corpo)
+}

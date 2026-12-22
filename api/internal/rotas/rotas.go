@@ -5,12 +5,17 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+
+	"app/internal/negocio"
 )
 
 // Novas devolve todas as rotas da aplicação.
-func Novas() http.Handler {
+func Novas(servico *negocio.Servico) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /saude", saude)
+	r := recados{servico: servico}
+	mux.HandleFunc("POST /recados", r.gravar)
+	mux.HandleFunc("GET /recados", r.listar)
 	return mux
 }
 
