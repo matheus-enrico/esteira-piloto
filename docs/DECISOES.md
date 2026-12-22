@@ -42,3 +42,9 @@ Dúvida: o SPEC não diz. Escolha: a chave continua valendo e devolve 201 com a 
 - **Pedido recusado (409/422) não grava a chave:** ela fica livre para o mesmo pedido dar certo depois. Fácil de desfazer: sim.
 - **Controles C1 (`U+0080`–`U+009F`) são aceitos na chave:** a arquitetura só proíbe `< 0x20` e `0x7f`, e o Postgres os aceita sem erro. CLIENTE, REVIEW e SEC apontaram como sugestão. Fica para o dono, se quiser restringir. Fácil de desfazer: sim.
 - **Revisão:** o REVIEW de modelo principal não respondeu, e o reserva (`gemini-helium-xhigh`) não conseguiu rodar nada porque a cópia quebrou. O REVIEW aprovou na 2ª tentativa, com `claude` e uma cópia nova. A 1ª passada do CLIENTE foi para um endereço errado, por erro do MAESTRO: não vale. A 2ª aprovou.
+
+### Banco fora do ar (#41)
+- **`GET /saude` dá 503 `{"situacao":"iniciando"}` antes de as migrações terminarem** (ponto pendente da #39). O corpo segue `situacao`, sem `erro`: REVIEW e SEC sugeriram trocar, o que cabe na #44 (todo erro em JSON com `erro`). Fácil de desfazer: sim.
+- **Banco da aplicação que não existe dá 500, e não 503.** O CLIENTE só chegou a esse estado porque reiniciou o container em memória e o banco sumiu; numa queda normal os dados ficam. Não reprovou. Alternativa: traduzir o SQLSTATE `3D000` para indisponível. Fácil de desfazer: sim.
+- **Revisão:** QA, REVIEW e SEC responderam com o reserva `claude` (os `agy` não responderam). O comando `cliente` ficou sem cota; o CLIENTE foi recrutado com `claude`, sem isolamento, e aprovou. Não conferiu de fora o corte no meio da gravação nem a barreira das migrações: isso tem teste.
+- **TRIAGEM** apontou `POST /reservas` sem conferir `Pronto()`; `NaTravaDaPessoa` já confere, então não voltou ao DEV.
