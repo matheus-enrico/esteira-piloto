@@ -62,7 +62,7 @@ func (b *Banco) migrarAteConseguir(ctx context.Context, provedor *goose.Provider
 			b.pronto.Store(true)
 			return
 		}
-		slog.Warn("migrações ainda não aplicadas", "erro", err)
+		slog.Warn("migrações ainda não aplicadas", "erro", traduzir(err))
 		select {
 		case <-ctx.Done():
 			return
@@ -75,7 +75,7 @@ func (b *Banco) migrarAteConseguir(ctx context.Context, provedor *goose.Provider
 func (b *Banco) Pronto() bool { return b.pronto.Load() }
 
 // PingContext diz se o banco responde.
-func (b *Banco) PingContext(ctx context.Context) error { return b.db.PingContext(ctx) }
+func (b *Banco) PingContext(ctx context.Context) error { return traduzir(b.db.PingContext(ctx)) }
 
 // Stats mostra o pool de conexões.
 func (b *Banco) Stats() sql.DBStats { return b.db.Stats() }

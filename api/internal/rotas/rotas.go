@@ -23,7 +23,10 @@ func Novas(banco Banco, reservas Reservador) http.Handler {
 
 func saude(banco Banco) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := banco.PingContext(r.Context()); err != nil {
+		ctx, cancelar := context.WithTimeout(r.Context(), prazoPedido)
+		defer cancelar()
+		// O erro já vem traduzido de internal/dados: só código, sem SQL nem endereço.
+		if err := banco.PingContext(ctx); err != nil {
 			slog.Error("banco não respondeu", "erro", err)
 			responder(w, http.StatusServiceUnavailable, map[string]string{"situacao": "sem banco"})
 			return

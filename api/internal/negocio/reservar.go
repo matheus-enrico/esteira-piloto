@@ -90,10 +90,18 @@ func (s *Reservas) Reservar(ctx context.Context, pessoa string, p Pedido) (Reser
 
 const limiteFuturas = 3
 
+// ValidarPessoa confere o formato de quem pede.
+func ValidarPessoa(pessoa string) error {
+	if !formatoPessoa.MatchString(pessoa) {
+		return ErrPessoaInvalida
+	}
+	return nil
+}
+
 // lerPedido confere só o formato, sem consultar nada.
 func lerPedido(pessoa string, p Pedido) (Reserva, error) {
-	if !formatoPessoa.MatchString(pessoa) {
-		return Reserva{}, ErrPessoaInvalida
+	if err := ValidarPessoa(pessoa); err != nil {
+		return Reserva{}, err
 	}
 	if !formatoSala.MatchString(p.Sala) {
 		return Reserva{}, ErrNaoEncontrada

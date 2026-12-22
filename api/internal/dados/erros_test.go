@@ -40,6 +40,8 @@ func TestTraduzPelaPresencaDoSQLSTATE(t *testing.T) {
 		{"check", &pgconn.PgError{Code: "23514", ConstraintName: "reservas_duracao"}, negocio.ErrInterno},
 		{"tabela não existe", &pgconn.PgError{Code: "42P01"}, negocio.ErrInterno},
 		{"outra chave estrangeira", &pgconn.PgError{Code: "23503", ConstraintName: "outra"}, negocio.ErrInterno},
+		{"código vazio", &pgconn.PgError{Code: ""}, negocio.ErrInterno},
+		{"código de um caractere", &pgconn.PgError{Code: "4"}, negocio.ErrInterno},
 		{"sobreposição", &pgconn.PgError{Code: "23P01"}, negocio.ErrSobreposicao},
 		{"sala não existe", &pgconn.PgError{Code: "23503", ConstraintName: "reservas_sala_fkey"}, negocio.ErrNaoEncontrada},
 	}
@@ -67,5 +69,15 @@ func TestErroInternoGuardaSoCodigoERestricao(t *testing.T) {
 func TestNadaParaTraduzir(t *testing.T) {
 	if traduzir(nil) != nil {
 		t.Fatal("esperava nil")
+	}
+}
+
+func TestIndisponibilidadeNaoLevaOTextoDoErroOriginal(t *testing.T) {
+	original := fmt.Errorf(`failed to execute SQL query "SELECT * FROM nao_existe": %w`, io.ErrUnexpectedEOF)
+
+	veio := traduzir(original)
+
+	if !errors.Is(veio, negocio.ErrIndisponivel) || strings.Contains(veio.Error(), "SELECT") {
+		t.Fatalf("veio %q", veio)
 	}
 }

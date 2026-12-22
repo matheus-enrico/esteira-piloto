@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"time"
@@ -40,17 +41,18 @@ func reservar(reservas Reservador) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancelar := context.WithTimeout(r.Context(), prazoPedido)
 		defer cancelar()
-		var entrada entradaReserva
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, corpoMax)).Decode(&entrada); err != nil {
-			var grande *http.MaxBytesError
-			if errors.As(err, &grande) {
-				responderErro(w, http.StatusRequestEntityTooLarge, "corpo maior que 4 KB")
-				return
-			}
-			responderErro(w, http.StatusBadRequest, `corpo deve ser JSON com "sala", "inicio" e "fim"`)
+		pessoa := r.Header.Get("X-Pessoa")
+		// Quem não se identificou recebe 401 antes de qualquer coisa, inclusive de ler o corpo.
+		if err := negocio.ValidarPessoa(pessoa); err != nil {
+			responderFalha(w, err)
 			return
 		}
-		reserva, err := reservas.Reservar(ctx, r.Header.Get("X-Pessoa"),
+		entrada, codigo, mensagem := lerEntrada(w, r)
+		if codigo != 0 {
+			responderErro(w, codigo, mensagem)
+			return
+		}
+		reserva, err := reservas.Reservar(ctx, pessoa,
 			negocio.Pedido{Sala: entrada.Sala, Inicio: entrada.Inicio, Fim: entrada.Fim})
 		if err != nil {
 			responderFalha(w, err)
@@ -64,6 +66,25 @@ func reservar(reservas Reservador) http.HandlerFunc {
 			Pessoa: reserva.Pessoa,
 		})
 	}
+}
+
+// lerEntrada lê o corpo inteiro antes de decodificar: decodificar direto pararia no fim do objeto e
+// deixaria passar sobra acima de 4 KB ou um segundo JSON colado.
+func lerEntrada(w http.ResponseWriter, r *http.Request) (entradaReserva, int, string) {
+	var entrada entradaReserva
+	corpo, err := io.ReadAll(http.MaxBytesReader(w, r.Body, corpoMax))
+	if err != nil {
+		var grande *http.MaxBytesError
+		if errors.As(err, &grande) {
+			return entrada, http.StatusRequestEntityTooLarge, "corpo maior que 4 KB"
+		}
+		return entrada, http.StatusBadRequest, "corpo não pôde ser lido"
+	}
+	if err := json.Unmarshal(corpo, &entrada); err != nil {
+		return entrada, http.StatusUnprocessableEntity,
+			`corpo deve ser um único objeto JSON com "sala", "inicio" e "fim" em texto`
+	}
+	return entrada, 0, ""
 }
 
 // responderFalha escolhe status e mensagem fixa pelo erro de negocio; o texto do erro nunca vai ao cliente.

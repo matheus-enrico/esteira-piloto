@@ -18,7 +18,8 @@ func traduzir(err error) error {
 	}
 	var pg *pgconn.PgError
 	if !errors.As(err, &pg) {
-		return fmt.Errorf("%w: %w", negocio.ErrIndisponivel, err)
+		// O texto de quem embrulhou (o goose, por exemplo) pode trazer o SQL: guarda-se só o tipo da causa.
+		return fmt.Errorf("sem resposta do banco (%T): %w", causa(err), negocio.ErrIndisponivel)
 	}
 	switch {
 	case pg.Code == "23P01":
@@ -33,9 +34,22 @@ func traduzir(err error) error {
 
 // indisponivel: conexão (08), deadlock e serialização (40), recursos (53), banco reiniciando (57), sistema (58).
 func indisponivel(codigo string) bool {
+	if len(codigo) < 2 {
+		return false
+	}
 	switch codigo[:2] {
 	case "08", "40", "53", "57", "58":
 		return true
 	}
 	return false
+}
+
+func causa(err error) error {
+	for {
+		dentro := errors.Unwrap(err)
+		if dentro == nil {
+			return err
+		}
+		err = dentro
+	}
 }

@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"database/sql"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"app/internal/dados"
 	"app/internal/dados/bancoteste"
 )
 
@@ -65,8 +69,12 @@ func TestRecusaCorpoInvalidoOuGrande(t *testing.T) {
 		nome, corpo string
 		codigo      int
 	}{
-		{"vazio", "", http.StatusBadRequest},
-		{"não é JSON", "sala=azul", http.StatusBadRequest},
+		{"vazio", "", http.StatusUnprocessableEntity},
+		{"não é JSON", "sala=azul", http.StatusUnprocessableEntity},
+		{"tipo errado", `{"sala":1,"inicio":"2027-03-10T09:00","fim":"2027-03-10T10:00"}`, http.StatusUnprocessableEntity},
+		{"dois JSONs colados", prefixo + sufixo + prefixo + sufixo, http.StatusUnprocessableEntity},
+		{"lixo depois do objeto", prefixo + sufixo + "x", http.StatusUnprocessableEntity},
+		{"JSON válido seguido de 5000 espaços", prefixo + sufixo + strings.Repeat(" ", 5000), http.StatusRequestEntityTooLarge},
 		{"exatamente 4 KB", prefixo + strings.Repeat(" ", 4096-len(prefixo)-len(sufixo)) + sufixo, http.StatusCreated},
 		{"um byte acima de 4 KB", `{"sala":"verde","inicio":"2027-03-10T09:00","fim":"2027-03-10T10:00"` + strings.Repeat(" ", 4097-len(prefixo)-1-len(sufixo)) + sufixo, http.StatusRequestEntityTooLarge},
 		{"acima de 4 KB", `{"sala":"` + strings.Repeat("a", 5000) + `"}`, http.StatusRequestEntityTooLarge},
@@ -83,4 +91,77 @@ func TestRecusaCorpoInvalidoOuGrande(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSemPessoaDa401AntesDeOlharOCorpo(t *testing.T) {
+	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
+	for nome, corpo := range map[string]string{"inválido": "sala=azul", "acima de 4 KB": strings.Repeat(" ", 5000)} {
+		t.Run(nome, func(t *testing.T) {
+			codigo, texto := pedir(t, app, http.MethodPost, "/reservas", corpo, nil)
+
+			if codigo != http.StatusUnauthorized || !strings.HasPrefix(texto, `{"erro":`) {
+				t.Fatalf("veio %d %s", codigo, texto)
+			}
+		})
+	}
+}
+
+func TestSaudeComBancoQueNaoRespondeDa503EmMenosDe3sSemErroCruNoLog(t *testing.T) {
+	var log bytes.Buffer
+	anterior := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(anterior) })
+	banco, err := dados.Abrir(t.Context(), "postgres://ninguem@"+mudo(t)+"/nada?sslmode=disable", dados.Migracoes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = banco.Close() })
+	app := aplicacao(t, banco, agoraPadrao)
+	comeco := time.Now()
+
+	type resultado struct {
+		codigo int
+		corpo  string
+	}
+	veio := make(chan resultado, 1)
+	go func() {
+		resposta := httptest.NewRecorder()
+		app.ServeHTTP(resposta, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/saude", nil))
+		veio <- resultado{resposta.Code, resposta.Body.String()}
+	}()
+	var codigo int
+	var corpo string
+	select {
+	case r := <-veio:
+		codigo, corpo = r.codigo, r.corpo
+	case <-time.After(5 * time.Second):
+		t.Fatal("/saude não respondeu em 5 s")
+	}
+
+	if demorou := time.Since(comeco); demorou >= 3*time.Second || codigo != http.StatusServiceUnavailable {
+		t.Fatalf("veio %d %s em %s", codigo, corpo, demorou)
+	}
+	if strings.Contains(log.String(), "ninguem") || strings.Contains(log.String(), "context deadline") {
+		t.Fatalf("o log traz o erro cru: %s", log.String())
+	}
+}
+
+// mudo escuta e aceita conexões, mas nunca responde: um banco travado.
+func mudo(t *testing.T) string {
+	t.Helper()
+	l, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			t.Cleanup(func() { _ = c.Close() })
+		}
+	}()
+	return l.Addr().String()
 }

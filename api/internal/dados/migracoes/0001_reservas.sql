@@ -12,7 +12,8 @@ CREATE TABLE reservas (
     periodo tstzrange NOT NULL,
     CONSTRAINT reservas_sem_sobreposicao EXCLUDE USING gist (sala WITH =, periodo WITH &&),
     CONSTRAINT reservas_periodo_meio_aberto
-        CHECK (lower_inc(periodo) AND NOT upper_inc(periodo) AND NOT isempty(periodo)),
+        CHECK (lower_inc(periodo) AND NOT upper_inc(periodo) AND NOT isempty(periodo)
+               AND NOT lower_inf(periodo) AND NOT upper_inf(periodo)),
     CONSTRAINT reservas_duracao
         CHECK (upper(periodo) - lower(periodo) BETWEEN interval '15 minutes' AND interval '4 hours'),
     -- Nova York tem deslocamento de horas inteiras, então a grade de 15 min vale no tempo absoluto.
