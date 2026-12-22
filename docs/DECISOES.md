@@ -55,3 +55,9 @@ Dúvida: o SPEC não diz. Escolha: a chave continua valendo e devolve 201 com a 
 - **`GET` e `DELETE` com corpo grande dão 200/204, e não 413** (o corpo é ignorado). Apontado pelo SEC como sugestão; vai para a #44, que trata do limite de 4 KB.
 - **Revisão:** QA, REVIEW e SEC responderam com o programa principal. O `cliente` saiu sem parecer (código 4, não era cota); o CLIENTE foi recrutado com `claude`, sem isolamento, e aprovou.
 - **Esteira atualizada no começo da issue:** a `ensaio-rigor` mudou duas vezes; entrou na versão pelos PRs #49 e #50, com o conflito do `papeis/MAESTRO.md` resolvido pela versão do dono.
+
+### Horários livres (#43)
+- **`dia` repetido na query usa o primeiro valor** (`?dia=2027-03-10&dia=x` dá 200). REVIEW e SEC sugeriram recusar; o SPEC não diz, e o `X-Pessoa` repetido dá 401 por ser identidade. Alternativa: 422. Fácil de desfazer: sim.
+- **A query é lida antes de conferir o `X-Pessoa`:** o SEC tentou explorar com 800 KB sem autenticação e recebeu 401 em 1,4 ms (o `MaxHeaderBytes` limita). Ficou como sugestão. Fácil de desfazer: sim.
+- **50 mil reservas só no teste Go:** pela API cabem no máximo 16.200 horários futuros, então o CLIENTE e o roteiro de produto não conferem esse volume. O teste mede p95 de poucos ms (limite 150 ms).
+- **Revisão:** QA, REVIEW e SEC responderam com o programa principal; o comando `cliente` funcionou, com isolamento, e aprovou. TRIAGEM não apontou nada.
