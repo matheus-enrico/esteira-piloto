@@ -102,7 +102,7 @@ func TestRecusaTextoInvalidoSemGravarNemGastarId(t *testing.T) {
 		nome, corpo, erro string
 	}{
 		{"texto ausente", `{}`, "texto: escreva o recado"},
-		{"texto nulo", `{"texto": null}`, "texto: escreva o recado"},
+		{"texto nulo", `{"texto": null}`, "texto: deve ser um texto, entre aspas"},
 		{"texto vazio", `{"texto": ""}`, "texto: escreva o recado"},
 		{"só espaços", `{"texto": "  \t\n "}`, "texto: escreva o recado"},
 		{"acima de 280 caracteres", `{"texto": "` + strings.Repeat("é", 281) + `"}`, "texto: use no máximo 280 caracteres"},

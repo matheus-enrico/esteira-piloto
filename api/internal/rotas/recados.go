@@ -22,6 +22,11 @@ type pedidoRecado struct {
 	Texto *string `json:"texto"`
 }
 
+// textoBruto separa o campo ausente (nil) do null ("null"), que *string confunde.
+type textoBruto struct {
+	Texto json.RawMessage `json:"texto"`
+}
+
 type respostaRecado struct {
 	ID       int64  `json:"id"`
 	Texto    string `json:"texto"`
@@ -49,13 +54,21 @@ func (rc recados) gravar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var pedido pedidoRecado
-	if err := json.Unmarshal(corpo, &pedido); err != nil {
-		// Field vem vazio quando o corpo inteiro não é objeto (ex.: `[]`); aí o erro é do corpo, não do texto.
-		if errTipo, tipoErrado := errors.AsType[*json.UnmarshalTypeError](err); tipoErrado && errTipo.Field == "texto" {
-			responder(w, http.StatusBadRequest, respostaErro{Erro: "texto: deve ser um texto, entre aspas"})
-			return
-		}
+	err = json.Unmarshal(corpo, &pedido)
+	// Field vem vazio quando o corpo inteiro não é objeto (ex.: `[]`); aí o erro é do corpo, não do texto.
+	if errTipo, tipoErrado := errors.AsType[*json.UnmarshalTypeError](err); tipoErrado && errTipo.Field == "texto" {
+		responder(w, http.StatusBadRequest, respostaErro{Erro: "texto: deve ser um texto, entre aspas"})
+		return
+	}
+	if err != nil {
 		responder(w, http.StatusBadRequest, respostaErro{Erro: "corpo do pedido deve ser JSON"})
+		return
+	}
+	var bruto textoBruto
+	// Não falha: o mesmo corpo acabou de passar pelo json.Unmarshal acima.
+	_ = json.Unmarshal(corpo, &bruto)
+	if string(bruto.Texto) == "null" {
+		responder(w, http.StatusBadRequest, respostaErro{Erro: "texto: deve ser um texto, entre aspas"})
 		return
 	}
 	texto := ""
