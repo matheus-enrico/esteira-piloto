@@ -11,7 +11,7 @@ Compare com a issue e com as seções do SPEC que ela cita. Para cada problema, 
 ## 2. Padrões: está bem escrito?
 Compare com `memoria/convencoes.md`, `memoria/arquitetura.md`, o `memoria/<linguagem>.md` da parte que mudou e `memoria/glossario.md`. Para cada problema, cite a regra.
 
-Leia cada comentário novo da mudança. Reprova também a **gambiarra justificada**, mesmo que os testes passem: comentário que explica por que o certo não foi feito ("por enquanto", "para contornar", "depois arrumar"). Peça a correção da causa. Comentário que explica um limite real, de fora do projeto, pode ficar.
+Leia cada comentário novo da mudança. Reprova também a **gambiarra justificada**, mesmo que os testes passem: comentário que explica por que o certo não foi feito, ou espera e nova tentativa no lugar de resolver a corrida. Peça a correção da causa. Comentário que explica um limite real, de fora do projeto, pode ficar.
 
 Sinais abaixo são opinião, não regra: viram sugestão e nunca reprovam. O que está escrito nas convenções vale mais que eles.
 - nome que não diz o que a coisa é;

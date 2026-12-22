@@ -1,6 +1,6 @@
 # Skill: to-tickets
 
-Leia `docs/ARQUITETURA.md` antes: a ordem e as fronteiras de lá valem aqui. Cada regra de "O que nunca pode acontecer" tem de cair no critério de alguma issue.
+Leia `docs/ARQUITETURA.md` antes: a ordem e as fronteiras de lá valem aqui. Cada regra de `nunca.txt` tem de cair no critério de alguma issue, com o nome da prova.
 
 Divide o SPEC em issues que entregam algo inteiro.
 

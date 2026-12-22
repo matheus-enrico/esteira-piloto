@@ -10,4 +10,5 @@ linguagem=$(jq -r --arg p "$pasta" '.[] | select(.pasta == $p) | .linguagem' par
 shift
 passo "$pasta: banco de dados" bancos_vazios teste "$pasta" || exit 1
 passo "$pasta: migrações" com_bancos teste "$pasta" na_parte "$pasta" "$linguagem" migrar || exit 1
+registra rodar "$pasta" "$@"
 com_bancos teste "$pasta" na_parte "$pasta" "$linguagem" "$@"

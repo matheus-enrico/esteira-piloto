@@ -129,6 +129,13 @@ jobs:
           # Um agente não some com um roteiro nem alivia um limite de desempenho: a ensaio-rigor manda.
           if [ -n "$BASE" ] && [ "$AUTOR" = Bot ]; then
             for velho in $(git ls-tree --name-only origin/ensaio-rigor roteiros/ 2>/dev/null); do
+          # O que nunca pode acontecer: a regra que está na ensaio-rigor continua, e o que vai para a ensaio-rigor tem todas as provas.
+          if [ -n "$BASE" ] && [ "$AUTOR" = Bot ]; then
+            while IFS= read -r regra; do
+              grep -qF -- "$regra" nunca.txt 2>/dev/null || { echo "::error::a regra \"$regra\" sumiu de nunca.txt."; exit 1; }
+            done < <(git show origin/ensaio-rigor:nunca.txt 2>/dev/null | grep -vE '^ *(#|$)' | sed -E 's/ *=>.*//')
+          fi
+          if [ "$BASE" = ensaio-rigor ]; then bash "$SCRIPTS/promessas.sh" tudo; else bash "$SCRIPTS/promessas.sh"; fi
               [ -f "$velho" ] || { echo "::error::$velho sumiu. O que já funcionava continua sendo conferido."; exit 1; }
             done
             jq -n --argjson a "$(git show origin/ensaio-rigor:desempenho.json 2>/dev/null || echo '[]')" --argjson b "$(cat desempenho.json 2>/dev/null || echo '[]')" \
