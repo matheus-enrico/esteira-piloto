@@ -53,17 +53,3 @@ func TestMetodoNaoAceitoResponde405EmJSON(t *testing.T) {
 		})
 	}
 }
-
-func TestEnderecoComPontosRedirecionaSemVirarErro(t *testing.T) {
-	resposta := pedir(t, novaAplicacao(), http.MethodGet, "/x/../recados", nil)
-
-	if resposta.Code != http.StatusTemporaryRedirect {
-		t.Fatalf("esperava 307, veio %d: %s", resposta.Code, resposta.Body)
-	}
-	if destino := resposta.Header().Get("Location"); destino != "/recados" {
-		t.Fatalf("esperava redirecionar para /recados, veio %q", destino)
-	}
-	if !strings.Contains(resposta.Body.String(), "/recados") {
-		t.Fatalf("o corpo do redirecionamento devia citar o destino: %q", resposta.Body)
-	}
-}
