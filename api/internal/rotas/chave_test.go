@@ -3,10 +3,12 @@ package rotas_test
 import (
 	"database/sql"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -53,6 +55,43 @@ func TestRepetirOPedidoComAMesmaChaveDevolveAMesmaReserva(t *testing.T) {
 	}
 }
 
+func dispararComCorpo(t *testing.T, servidor *httptest.Server, pedidos []func() (*http.Request, error)) (map[int]int, []string) {
+	t.Helper()
+	codigos := map[int]int{}
+	corpos := make([]string, len(pedidos))
+	var mu sync.Mutex
+	var largada, fim sync.WaitGroup
+	largada.Add(1)
+	for i, montar := range pedidos {
+		fim.Go(func() {
+			pedido, err := montar()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			largada.Wait()
+			resp, err := servidor.Client().Do(pedido)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer func() { _ = resp.Body.Close() }()
+			b, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			mu.Lock()
+			codigos[resp.StatusCode]++
+			corpos[i] = strings.TrimSpace(string(b))
+			mu.Unlock()
+		})
+	}
+	largada.Done()
+	fim.Wait()
+	return codigos, corpos
+}
+
 func TestVinteRepeticoesSimultaneasComAMesmaChaveCriamUmaReservaSo(t *testing.T) {
 	servidor := servidorDeTeste(t)
 	var pedidos []func() (*http.Request, error)
@@ -67,10 +106,15 @@ func TestVinteRepeticoesSimultaneasComAMesmaChaveCriamUmaReservaSo(t *testing.T)
 		})
 	}
 
-	codigos := disparar(t, servidor, pedidos)
+	codigos, corpos := dispararComCorpo(t, servidor, pedidos)
 
 	if codigos[http.StatusCreated] != 20 {
 		t.Fatalf("veio %v, esperava 20×201", codigos)
+	}
+	for i := 1; i < len(corpos); i++ {
+		if corpos[i] != corpos[0] {
+			t.Fatalf("resposta %d difere da 0: %s vs %s", i, corpos[i], corpos[0])
+		}
 	}
 	// Uma reserva só: o mesmo horário, sem chave, colide; e ana ainda pode fazer mais duas.
 	if codigo, r := reservarComo(t, servidor.Config.Handler, "bia", "azul", "2027-03-10T09:00", "2027-03-10T10:30"); codigo != http.StatusConflict {
@@ -129,9 +173,9 @@ func TestAMesmaChaveUsadaPorOutraPessoaCriaAReservaDela(t *testing.T) {
 	if codigo != http.StatusCreated || daBia.ID == daAna.ID || daBia.Pessoa != "bia" || daBia.Sala != "verde" {
 		t.Fatalf("veio %d %s", codigo, texto)
 	}
-	// E com o mesmo conteúdo da ana a chave dela não serve para bia: colide com a reserva da ana.
-	if codigo, _, texto := reservarComChave(t, app, "bia", "k2", corpoChave); codigo != http.StatusConflict {
-		t.Fatalf("bia com o pedido da ana: %d %s", codigo, texto)
+	// E uma terceira pessoa com a mesma chave e o mesmo conteúdo da ana não recebe a reserva da ana: colide.
+	if codigo, _, texto := reservarComChave(t, app, "carla", "k1", corpoChave); codigo != http.StatusConflict {
+		t.Fatalf("carla com a mesma chave e pedido da ana: %d %s", codigo, texto)
 	}
 }
 
@@ -177,11 +221,15 @@ func TestChaveForaDoFormatoNaoChegaAoBanco(t *testing.T) {
 
 func TestAceitaChaveDe64Caracteres(t *testing.T) {
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
-	for i, chave := range []string{strings.Repeat("a", 64), strings.Repeat("é", 64), "k"} {
+	for i, chave := range []string{strings.Repeat("a", 64), strings.Repeat("é", 64), strings.Repeat("r", 63) + " ", "k"} {
 		corpo := `{"sala":"azul","inicio":"2027-03-1` + strconv.Itoa(i) + `T09:00","fim":"2027-03-1` + strconv.Itoa(i) + `T10:00"}`
-		_, primeira, _ := reservarComChave(t, app, "ana", chave, corpo)
+		pessoa := "ana-" + strconv.Itoa(i)
+		codigo, primeira, textoPrimeira := reservarComChave(t, app, pessoa, chave, corpo)
+		if codigo != http.StatusCreated {
+			t.Fatalf("chave %d primeira: veio %d %s", i, codigo, textoPrimeira)
+		}
 
-		codigo, segunda, texto := reservarComChave(t, app, "ana", chave, corpo)
+		codigo, segunda, texto := reservarComChave(t, app, pessoa, chave, corpo)
 
 		if codigo != http.StatusCreated || segunda.ID != primeira.ID {
 			t.Fatalf("chave %d: veio %d %s", i, codigo, texto)
@@ -228,25 +276,36 @@ func TestRetryComAChaveDepoisDoHorarioDevolveAReservaOriginal(t *testing.T) {
 	}
 	agora.Store(new(time.Date(2027, 3, 1, 14, 1, 0, 0, time.UTC))) // 09:01: a reserva já começou
 
-	codigo, repetida, textoRepetida := reservarComChave(t, app, "ana", "k1", corpo)
-
-	if codigo != http.StatusCreated || repetida.ID != original.ID || textoRepetida != texto {
+	if codigo, repetida, textoRepetida := reservarComChave(t, app, "ana", "k1", corpo); codigo != http.StatusCreated || repetida.ID != original.ID || textoRepetida != texto {
 		t.Fatalf("às 09:01: %d %s, esperava 201 %s", codigo, textoRepetida, texto)
+	}
+	if codigo, r, texto := reservarComChave(t, app, "ana", "k1", `{"sala":"verde","inicio":"2027-03-01T09:00","fim":"2027-03-01T10:00"}`); codigo != http.StatusUnprocessableEntity || !strings.Contains(r.Erro, "Chave-Pedido") {
+		t.Fatalf("às 09:01 outro conteúdo: %d %s", codigo, texto)
 	}
 }
 
-func TestDepoisDeCancelarAMesmaChaveDevolveAReservaOriginalSemCriarOutra(t *testing.T) {
-	endereco := bancoteste.Endereco(t)
-	app := aplicacao(t, bancoteste.Abrir(t, endereco), agoraPadrao)
+func abrirDireto(t *testing.T, endereco string) *sql.DB {
+	t.Helper()
 	direto, err := sql.Open("pgx", endereco)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = direto.Close() })
+	return direto
+}
+
+func TestDepoisDeCancelarAMesmaChaveDevolveAReservaOriginalSemCriarOutra(t *testing.T) {
+	endereco := bancoteste.Endereco(t)
+	app := aplicacao(t, bancoteste.Abrir(t, endereco), agoraPadrao)
+	direto := abrirDireto(t, endereco)
 	_, original, texto := reservarComChave(t, app, "ana", "k1", corpoChave)
 	// Ainda não há rota de cancelar: cancelar é apagar a reserva.
 	if _, err := direto.ExecContext(t.Context(), "DELETE FROM reservas WHERE id = $1", original.ID); err != nil {
 		t.Fatal(err)
+	}
+	// Mesmo com o horário já ocupado por outra pessoa, a chave devolve a reserva original.
+	if codigo, r := reservarComo(t, app, "bia", "azul", "2027-03-10T09:00", "2027-03-10T10:30"); codigo != http.StatusCreated {
+		t.Fatalf("bia: %d %+v", codigo, r)
 	}
 
 	codigo, repetida, textoRepetida := reservarComChave(t, app, "ana", "k1", corpoChave)
@@ -261,7 +320,53 @@ func TestDepoisDeCancelarAMesmaChaveDevolveAReservaOriginalSemCriarOutra(t *test
 	if reservasDaAna != 0 {
 		t.Fatalf("a repetição criou %d reserva(s)", reservasDaAna)
 	}
-	if codigo, _, texto := reservarComChave(t, app, "ana", "k1", `{"sala":"verde","inicio":"2027-03-10T09:00","fim":"2027-03-10T10:30"}`); codigo != http.StatusUnprocessableEntity {
+	if codigo, r, texto := reservarComChave(t, app, "ana", "k1", `{"sala":"verde","inicio":"2027-03-10T09:00","fim":"2027-03-10T10:30"}`); codigo != http.StatusUnprocessableEntity || !strings.Contains(r.Erro, "Chave-Pedido") {
 		t.Fatalf("outro conteúdo: %d %s", codigo, texto)
+	}
+}
+
+func TestRetryComLimiteDeReservasAtingidoDevolveAReservaOriginal(t *testing.T) {
+	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
+	codigo, original, texto := reservarComChave(t, app, "ana", "k1", corpoChave)
+	if codigo != http.StatusCreated {
+		t.Fatalf("primeira: %d %s", codigo, texto)
+	}
+	for _, dia := range []string{"11", "12"} {
+		if codigo, r := reservarComo(t, app, "ana", "verde", "2027-03-"+dia+"T09:00", "2027-03-"+dia+"T10:00"); codigo != http.StatusCreated {
+			t.Fatalf("dia %s: %d %+v", dia, codigo, r)
+		}
+	}
+
+	codigo, repetida, textoRepetida := reservarComChave(t, app, "ana", "k1", corpoChave)
+
+	if codigo != http.StatusCreated || repetida.ID != original.ID || textoRepetida != texto {
+		t.Fatalf("repetida com 3 futuras: %d %s, esperava 201 %s", codigo, textoRepetida, texto)
+	}
+}
+
+func TestPedidoRecusadoNaoQueimaAChave(t *testing.T) {
+	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
+	if codigo, r := reservarComo(t, app, "bia", "azul", "2027-03-10T09:00", "2027-03-10T10:30"); codigo != http.StatusCreated {
+		t.Fatalf("bia: %d %+v", codigo, r)
+	}
+	for _, c := range []struct {
+		nome, corpo string
+		esperado    int
+	}{
+		{"passado", `{"sala":"verde","inicio":"2027-02-01T09:00","fim":"2027-02-01T10:00"}`, http.StatusUnprocessableEntity},
+		{"sala inexistente", `{"sala":"roxa","inicio":"2027-03-10T09:00","fim":"2027-03-10T10:00"}`, http.StatusNotFound},
+		{"sobreposição", corpoChave, http.StatusConflict},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			if codigo, _, texto := reservarComChave(t, app, "ana", "k1", c.corpo); codigo != c.esperado {
+				t.Fatalf("veio %d %s", codigo, texto)
+			}
+		})
+	}
+
+	codigo, r, texto := reservarComChave(t, app, "ana", "k1", `{"sala":"verde","inicio":"2027-03-10T09:00","fim":"2027-03-10T10:30"}`)
+
+	if codigo != http.StatusCreated || r.Sala != "verde" {
+		t.Fatalf("chave foi queimada por erro: %d %s", codigo, texto)
 	}
 }
