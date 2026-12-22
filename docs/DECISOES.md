@@ -3,6 +3,9 @@
 O que o MAESTRO decidiu sem perguntar, porque o SPEC não respondia. As mais importantes primeiro, em cada versão.
 
 ## versao-1
+### Mural guarda no máximo 10.000 recados e, cheio, recusa o novo com 507 (#33)
+Dúvida: o SPEC não limita quantos recados o mural guarda, e o SEC apontou que eles crescem sem limite na memória. Escolha: limite de 10.000; cheio, `POST /recados` responde 507 com o motivo no campo `erro` e não apaga nenhum. Motivo: não sumir recado de ninguém. Alternativa: apagar o mais antigo, ou paginação. Fácil de desfazer: sim.
+
 ### `texto` nulo é tratado como texto errado, e não como texto ausente (#32)
 Dúvida: o SPEC não diz o que responder a `{"texto": null}`. Escolha: 400 com "texto: deve ser um texto, entre aspas", como número ou booleano; campo ausente ou vazio continua "texto: escreva o recado". Motivo: `null` não é texto, e a mensagem diz o que corrigir. Fácil de desfazer: sim.
 
@@ -27,4 +30,3 @@ Dúvida: `scripts/verificar.sh` não roda os testes com o detector de corrida, e
 ### Pendências
 - #29 parada: o aviso `Mural de recados no ar` teria de ser escrito por `scripts/aplicacao.sh`, que agente não altera. O dono decide: mudar o script ele mesmo na ensaio-fim, ou mudar o critério do SPEC (por exemplo, a api escrever o aviso no log).
 - O dono decide se `scripts/verificar.sh` passa a rodar com `-race`, para o porteiro garantir o critério de pedidos ao mesmo tempo.
-- Sugestão do SEC: os recados crescem sem limite na memória enquanto a api roda. Um limite de quantidade ou paginação reduziria o risco de esgotar a memória.
