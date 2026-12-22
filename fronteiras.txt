@@ -1,0 +1,5 @@
+/internal/rotas/ => err\.Error\(\) => Não mande o texto do erro ao cliente (pode ter SQL): mapeie o erro de internal/negocio para uma mensagem fixa em português.
+/internal/ => slog\..*([Pp]essoa|X-Pessoa) => Log não leva a pessoa nem o cabeçalho X-Pessoa: registre só o que falhou.
+/internal/dados/ => Sprintf\(.*(SELECT|INSERT|UPDATE|DELETE|WHERE) => SQL nunca é montado com texto: passe os valores como $1, $2.
+/internal/ => time\.Now\( => A hora vem do negocio.Relogio, criado no main.go, para regra e banco usarem o mesmo "agora" e os testes fixarem a hora.
+/internal/dados/ => now\(\)|CURRENT_TIMESTAMP => O "agora" entra na consulta como parâmetro vindo do negocio.Relogio, não do relógio do banco.
