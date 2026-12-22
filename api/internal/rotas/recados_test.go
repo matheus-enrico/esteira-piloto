@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"app/internal/dados"
@@ -341,5 +342,22 @@ func TestRotaEMetodoInexistentesSaoRecusados(t *testing.T) {
 	}
 	if resp := pedir(t, app, http.MethodDelete, "/recados", nil); resp.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("esperava 405 para método não suportado, veio %d", resp.Code)
+	}
+}
+
+func TestRecusaCorpoQueFalhaNoMeioDaLeituraSemGravar(t *testing.T) {
+	app := novaAplicacao()
+	corpo := io.MultiReader(strings.NewReader(`{"texto": "Comprar pão"}`), iotest.ErrReader(io.ErrUnexpectedEOF))
+
+	resposta := pedir(t, app, http.MethodPost, "/recados", corpo)
+
+	if resposta.Code != http.StatusBadRequest {
+		t.Fatalf("esperava 400, veio %d: %s", resposta.Code, resposta.Body)
+	}
+	if erro := lerErro(t, resposta); erro == "" {
+		t.Fatal("esperava mensagem no campo erro")
+	}
+	if lista := listar(t, app); len(lista) != 0 {
+		t.Fatalf("nada devia ser gravado, a lista tem %+v", lista)
 	}
 }
