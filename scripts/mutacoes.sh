@@ -12,6 +12,11 @@ TEMPO=${MUTACOES_TEMPO:-240} # segundos por parte
 
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "Há mudança sem commit."; exit 1; }
 base=$(git merge-base "${BASE_REF:-$(base_da_mudanca)}" HEAD) || exit 1
+# O mesmo código que já passou não roda de novo aqui: o QA testa, e o MAESTRO aproveita. O porteiro sempre roda.
+chave="$(git rev-parse "HEAD^{tree}" "$base^{tree}" | xargs) $(cksum < "${BASH_SOURCE[0]}")" guardado=$(git rev-parse --git-path esteira-mutacoes) resumo=
+if [ -z "${CI:-}" ] && [ "$(head -1 "$guardado" 2>/dev/null)" = "$chave" ]; then
+  tail -n +2 "$guardado"; echo "Mutações ok, no mesmo código de antes: não rodei de novo."; exit 0
+fi
 copia=$(mktemp -d)
 trap 'git worktree remove --force "$copia/p" >/dev/null 2>&1; rm -rf "$copia"' EXIT
 git worktree add -q --detach "$copia/p" HEAD || exit 1
@@ -81,12 +86,13 @@ while IFS=$'\t' read -r pasta linguagem _ <&3; do
   validos=$((pegos + vivos))
   [ $validos -gt 0 ] || { echo "$pasta: nenhum estrago compilou."; continue; }
   nota=$((pegos * 100 / validos))
-  echo "$pasta: os testes pegaram $pegos de $validos estragos ($nota%), em $((SECONDS - inicio))s."
-  [ -z "$sobraram" ] || printf 'Ninguém percebeu:\n%s' "$sobraram"
+  frase="$pasta: os testes pegaram $pegos de $validos estragos ($nota%), em $((SECONDS - inicio))s."
+  [ -z "$sobraram" ] || frase+=$'\n'"Ninguém percebeu:"$'\n'"${sobraram%$'\n'}"
+  echo "$frase"; resumo+="$frase"$'\n'
   # Com poucos estragos, um só já derrubaria a nota: um sobrevivente é aceito.
   if [ $nota -lt $MINIMO ] && [ $vivos -gt 1 ]; then
     echo "FALHOU: $pasta: o mínimo é $MINIMO%. Escreva o teste que perceberia cada um."; erros=1
   fi
 done 3< <(partes)
-[ $erros -ne 0 ] || echo "Mutações ok."
+[ $erros -ne 0 ] || { printf '%s\n%s' "$chave" "$resumo" > "$guardado"; echo "Mutações ok."; }
 exit $erros

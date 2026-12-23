@@ -17,6 +17,14 @@ versao=versao-$n
 em_andamento() { [ -n "$n" ] || morre "não há versão em andamento: scripts/versao.sh abrir"; }
 # A ensaio-rigor tem algo que falta na versão?
 novidade() { [ "$(git merge-tree --write-tree "origin/$versao" origin/ensaio-rigor 2>/dev/null | head -1)" != "$(git rev-parse "origin/$versao^{tree}")" ]; }
+# traz <branch>: junta com a branch atual. No que é da esteira, que só o dono muda, o conflito se resolve pela ensaio-rigor.
+traz() {
+  local arquivo
+  ! git merge -q --no-edit "$1" || return 0
+  while IFS= read -r arquivo; do git checkout -q origin/ensaio-rigor -- "$arquivo" 2>/dev/null || git rm -qf -- "$arquivo"; done \
+    < <(git diff --name-only --diff-filter=U -- scripts papeis .github AGENTS.md CLAUDE.md .gitattributes)
+  [ -z "$(git diff --name-only --diff-filter=U)" ] && git commit -q --no-edit
+}
 
 case ${1:-} in
   abrir)
@@ -36,7 +44,7 @@ case ${1:-} in
     novidade || { echo "A $versao já tem tudo da ensaio-rigor."; exit 0; }
     ramo=atualiza-$versao-$(git rev-parse --short origin/ensaio-rigor)
     git checkout -q -B "$ramo" "origin/$versao"
-    git merge -q --no-edit origin/ensaio-rigor || morre "resolva o conflito, faça o commit, git push -u origin $ramo e abra o PR para a $versao"
+    traz origin/ensaio-rigor || morre "resolva o conflito, faça o commit, git push -u origin $ramo e abra o PR para a $versao"
     git push -q -u origin "$ramo"
     gh pr create --base "$versao" --head "$ramo" --title "Traz a ensaio-rigor para a $versao" --body "O que o dono mudou na ensaio-rigor depois que esta versão começou."
     ;;
@@ -62,7 +70,7 @@ case ${1:-} in
     if [ "$(git branch --show-current)" = "$ramo" ]; then : # volta depois de resolver um conflito
     elif git rev-parse -q --verify "origin/$ramo" >/dev/null; then git checkout -q -B "$ramo" "origin/$ramo"; else git checkout -q -B "$ramo" "origin/$versao"; fi
     for origem in "origin/$versao" origin/ensaio-rigor; do
-      git merge -q --no-edit "$origem" || morre "resolva o conflito com $origem, faça o commit e rode de novo"
+      traz "$origem" || morre "resolva o conflito com $origem, faça o commit e rode de novo"
     done
     [ -s nunca.txt ] || morre "falta nunca.txt: o ARQUITETO escreve o que nunca pode acontecer e a prova de cada regra (papeis/ARQUITETO.md), numa issue da $versao. Se não há nenhuma, uma linha começando com # diz por quê"
     scripts/promessas.sh tudo || morre "regra de nunca.txt sem conferência: vira issue da $versao antes da entrega"
