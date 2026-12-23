@@ -4,6 +4,6 @@
 
 **Voltas ao DEV: 0.** A QA reforçou os testes (corpo igual nas 20 simultâneas, pedido recusado não gasta a chave, chave de 65 gravada direto → `ErrInterno` sem vazar) e escreveu `roteiros/repetir-pedido.sh`. Depois do REVIEW, o roteiro deixou de supor a sala `verde` livre.
 
-**Revisão:** a 1ª do REVIEW não valeu, porque a cópia quebrou. Ver [[licoes/2026-12-copia-feita-pelo-maestro]].
+**Revisão:** a 1ª do REVIEW não valeu, porque a cópia quebrou. Hoje `scripts/copia.sh` se recusa a rodar de dentro dela.
 
 **Ficou para a #41:** retry com a chave depois de um COMMIT cortado. **Para a #44:** a tabela que percorre todas as rotas. **Sugestão (CLIENTE, REVIEW, SEC):** os controles C1 (`U+0080`–`U+009F`) passam, o que segue a arquitetura.

@@ -76,3 +76,14 @@ Dúvida: o SPEC não diz. Escolha: a chave continua valendo e devolve 201 com a 
 - **50 mil reservas continuam só no teste Go;** o `desempenho.json` mede de fora com 20 pessoas ao mesmo tempo, sem esse volume.
 - **Sugestões do REVIEW que ficaram:** baixar o maior dia sorteado em `horario_sorteado_test.go` e acertar o "hoje" sorteado de madrugada em `sequencias_sorteadas_test.go`. Não mudam o resultado dos testes.
 - **Pendência, para o dono:** o ARQUITETO apontou que HTTP malformado (controle no `X-Pessoa`, `/%zz` no caminho) recebe do próprio Go um 400 em texto puro, antes de chegar ao nosso código, e o SPEC 6 pede todo erro em JSON. Alternativa: um proxy na frente ou trocar a leitura do HTTP, caro para um pedido que nenhum cliente comum faz.
+
+### Entrega da versao-1
+- **CLIENTE (com isolamento), REVIEW e SEC aprovaram a versão inteira na 1ª passada,** com o programa principal. Nada virou issue. O MAESTRO conferiu à parte que as reservas continuam depois de `scripts/aplicacao.sh reiniciar`.
+- **`Chave-Pedido` já usada, repetida com a sala fora do formato (`"ROXA"`): 404, e não 422.** O SPEC 4.1 diz 422 para a mesma chave com outro conteúdo; a arquitetura confere o formato antes de olhar a chave. Nenhuma reserva é criada. Sala em formato válido que não existe (`"roxa"`) dá 422. Alternativa: olhar a chave antes da sala. Fácil de desfazer: sim.
+- **Mutações:** 12 de 14 pegas (85%); parou por tempo antes do fim da amostra. Os 2 que passaram: `existe` trocado junto com erro, que o chamador ignora, e o tempo de vida da conexão com o banco, que não tem teste.
+- **Sugestões que ficaram:** `MaxHeaderBytes` menor que 1 MB; recusar campo desconhecido no JSON; não escrever corpo vazio ao repetir redirecionamento.
+
+### Pendências
+- **HTTP malformado recebe 400 em texto puro** (`GET /%zz`), contra o SPEC 6: a resposta sai do próprio Go. O dono decide se aceita ou se põe um proxy na frente (detalhe na #55).
+- **`Chave-Pedido` com sala fora do formato** (acima): o dono decide se quer 422.
+- **Controles C1 na `Chave-Pedido`** são aceitos (#40): o dono decide se restringe.
