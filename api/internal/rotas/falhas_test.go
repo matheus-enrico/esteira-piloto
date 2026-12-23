@@ -194,6 +194,7 @@ func TestSaudeNaoExigeXPessoa(t *testing.T) {
 
 // Um corpo que chega devagar não pode prender a conexão além do prazo do servidor.
 func TestServidorCortaCorpoLento(t *testing.T) {
+	t.Parallel()
 	l, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

@@ -9,11 +9,13 @@ import (
 	"app/internal/dados/bancoteste"
 )
 
+const idDoCancelar = "7d1f0a52-93c4-4b1e-8f6d-2a5b8c9e0f13"
+
 // rotasComBanco são todas as que consultam o banco, com um pedido certo para cada uma.
 var rotasComBanco = []struct{ metodo, caminho, corpo string }{
 	{http.MethodPost, "/reservas", pedidoAzul},
 	{http.MethodGet, "/reservas", ""},
-	{http.MethodDelete, "/reservas/" + idQueNaoExiste, ""},
+	{http.MethodDelete, "/reservas/" + idDoCancelar, ""},
 	{http.MethodGet, "/salas/azul/livres?dia=2027-03-10", ""},
 }
 
@@ -30,6 +32,12 @@ func TestTodaRotaDa503ComOBancoNoArAntesDaMigracaoTerminar(t *testing.T) {
 		if time.Now().After(limite) {
 			t.Fatal("as tabelas não apareceram em 10 s")
 		}
+	}
+
+	// A reserva a cancelar existe e é de quem pede: sem a barreira, o DELETE daria 204.
+	if _, err := direto.ExecContext(t.Context(), `INSERT INTO reservas (id, sala, pessoa, periodo)
+		VALUES ($1, 'verde', 'ana', '[2027-03-10 09:00-05, 2027-03-10 10:00-05)')`, idDoCancelar); err != nil {
+		t.Fatal(err)
 	}
 
 	for _, r := range rotasComBanco {
