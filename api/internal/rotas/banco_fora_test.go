@@ -136,7 +136,7 @@ func TestComBancoNoArAntesDaMigracaoTerminarDa503EDepois201(t *testing.T) {
 		t.Fatalf("antes de migrar veio %d %s", codigo, corpo)
 	}
 	codigo, corpo = pedir(t, app, http.MethodGet, "/saude", "", nil)
-	if codigo != http.StatusServiceUnavailable {
+	if codigo != http.StatusServiceUnavailable || corpo != `{"erro":"serviço iniciando, tente de novo","situacao":"iniciando"}` {
 		t.Fatalf("/saude antes de migrar veio %d %s", codigo, corpo)
 	}
 

@@ -12,7 +12,11 @@ func listar(reservas Reservador) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancelar := context.WithTimeout(r.Context(), prazoPedido)
 		defer cancelar()
-		lista, err := reservas.Listar(ctx, umaPessoa(r.Header))
+		pessoa, ok := pessoaSemCorpo(w, r)
+		if !ok {
+			return
+		}
+		lista, err := reservas.Listar(ctx, pessoa)
 		if err != nil {
 			responderFalha(w, err)
 			return
@@ -29,7 +33,11 @@ func cancelar(reservas Reservador) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancelar := context.WithTimeout(r.Context(), prazoPedido)
 		defer cancelar()
-		err := reservas.Cancelar(ctx, umaPessoa(r.Header), r.PathValue("id"))
+		pessoa, ok := pessoaSemCorpo(w, r)
+		if !ok {
+			return
+		}
+		err := reservas.Cancelar(ctx, pessoa, r.PathValue("id"))
 		switch {
 		case err == nil:
 			w.WriteHeader(http.StatusNoContent)
@@ -39,6 +47,16 @@ func cancelar(reservas Reservador) http.HandlerFunc {
 			responderFalha(w, err)
 		}
 	}
+}
+
+// pessoaSemCorpo confere o X-Pessoa antes de olhar o corpo, como no POST, e depois recusa corpo grande.
+func pessoaSemCorpo(w http.ResponseWriter, r *http.Request) (string, bool) {
+	pessoa := umaPessoa(r.Header)
+	if err := negocio.ValidarPessoa(pessoa); err != nil {
+		responderFalha(w, err)
+		return "", false
+	}
+	return pessoa, corpoIgnorado(w, r)
 }
 
 func paraSaida(r negocio.Reserva) saidaReserva {

@@ -29,6 +29,9 @@ const formatoHorario = "2006-01-02T15:04"
 
 // lerHorario aceita "AAAA-MM-DDTHH:MM", na hora de Nova York.
 func lerHorario(campo, texto string) (time.Time, error) {
+	if texto == "" {
+		return time.Time{}, ErrValidacao{Regra: `falta o campo "` + campo + `": informe no formato AAAA-MM-DDTHH:MM`}
+	}
 	t, err := time.ParseInLocation(formatoHorario, texto, Fuso)
 	if err != nil {
 		return time.Time{}, ErrValidacao{Regra: campo + " deve estar no formato AAAA-MM-DDTHH:MM"}

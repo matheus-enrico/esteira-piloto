@@ -12,6 +12,7 @@
 - decisoes/0001-memoria-no-mesmo-pr.md — por que a memória vai junto com o código (processo, PR)
 - licoes/2026-12-pontos-do-critico-na-issue.md — ao criar issues ou passar uma ao DEV depois de uma arquitetura com pontos do CRITICO
 - licoes/2026-12-copia-feita-pelo-maestro.md — antes de pedir revisão a REVIEW ou SEC
+- licoes/2026-12-sugestao-que-e-criterio.md — ao ler as sugestões de QA, REVIEW e SEC antes do passo 6
 - licoes/2026-12-cliente-derruba-o-banco-comum.md — antes de recrutar o CLIENTE com o reserva
 
 ## Histórico

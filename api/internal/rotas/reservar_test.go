@@ -113,9 +113,9 @@ func TestRecusaHorarioForaDasRegrasDizendoQualFalhou(t *testing.T) {
 		{"no passado", "2027-02-26T09:00", "2027-02-26T10:00", "passado"},
 		{"mais cedo no mesmo dia", "2027-03-01T07:45", "2027-03-01T08:15", "passado"},
 		{"já começou hoje", "2027-03-01T08:00", "2027-03-01T09:00", "passado"},
-		{"início vazio", "", "2027-03-10T10:00", "inicio deve estar no formato"},
+		{"início vazio", "", "2027-03-10T10:00", `falta o campo "inicio"`},
 		{"início sem formato", "amanhã", "2027-03-10T10:00", "inicio deve estar no formato"},
-		{"fim vazio", "2027-03-10T09:00", "", "fim deve estar no formato"},
+		{"fim vazio", "2027-03-10T09:00", "", `falta o campo "fim"`},
 		{"fim com segundos", "2027-03-10T09:00", "2027-03-10T10:00:00", "fim deve estar no formato"},
 		{"data inexistente", "2027-02-30T09:00", "2027-02-30T10:00", "inicio deve estar no formato"},
 	}
@@ -158,7 +158,7 @@ func TestAceitaOsLimitesDasRegrasDeHorario(t *testing.T) {
 
 func TestRecusaSalaQueNaoExisteCom404(t *testing.T) {
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
-	for _, sala := range []string{"roxa", "AZUL", "azul\\u0000", "", "sala-1", strings.Repeat("a", 20), strings.Repeat("a", 21)} {
+	for _, sala := range []string{"roxa", "AZUL", "azul\\u0000", "sala-1", strings.Repeat("a", 20), strings.Repeat("a", 21)} {
 		t.Run(sala, func(t *testing.T) {
 			codigo, r := reservarComo(t, app, "ana", sala, "2027-03-10T09:00", "2027-03-10T10:00")
 

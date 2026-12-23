@@ -26,7 +26,7 @@ func TestAvisaQuandoOBancoCai(t *testing.T) {
 
 	codigo, corpo := pedir(t, aplicacao(t, banco, agoraPadrao), http.MethodGet, "/saude", "", nil)
 
-	if codigo != http.StatusServiceUnavailable || corpo != `{"situacao":"sem banco"}` {
+	if codigo != http.StatusServiceUnavailable || corpo != `{"erro":"banco não responde, tente de novo","situacao":"sem banco"}` {
 		t.Fatalf("veio %d %s", codigo, corpo)
 	}
 }
