@@ -22,6 +22,8 @@ Quem usa define a interface: `negocio` diz do que precisa, `dados` implementa.
 - `context.Context` é o primeiro parâmetro do que faz rede ou banco.
 - Corpo de pedido tem tamanho máximo: `io.ReadAll(http.MaxBytesReader(...))` e só então `json.Unmarshal`. O `json.Decoder` para no `}` e deixa passar sobra além do limite.
 - Cabeçalho de identidade (`X-Pessoa`) se confere antes de ler o corpo, e tem de vir exatamente uma vez.
+- 404 e 405 saem em JSON pela `casca` (`rotas/casca.go`), que envolve o `ServeMux`: rota nova só entra no mux, sem tratar 404/405 à mão.
+- Campo obrigatório ausente, `null` ou `""` dá 422 dizendo o campo, antes de ir ao banco.
 - `http.Server` com `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout` e `IdleTimeout`; o prazo do `context` não corta a leitura do corpo.
 
 ## Testes

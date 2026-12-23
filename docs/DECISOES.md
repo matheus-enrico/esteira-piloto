@@ -61,3 +61,11 @@ Dúvida: o SPEC não diz. Escolha: a chave continua valendo e devolve 201 com a 
 - **A query é lida antes de conferir o `X-Pessoa`:** o SEC tentou explorar com 800 KB sem autenticação e recebeu 401 em 1,4 ms (o `MaxHeaderBytes` limita). Ficou como sugestão. Fácil de desfazer: sim.
 - **50 mil reservas só no teste Go:** pela API cabem no máximo 16.200 horários futuros, então o CLIENTE e o roteiro de produto não conferem esse volume. O teste mede p95 de poucos ms (limite 150 ms).
 - **Revisão:** QA, REVIEW e SEC responderam com o programa principal; o comando `cliente` funcionou, com isolamento, e aprovou. TRIAGEM não apontou nada.
+
+### Erros em JSON (#44)
+- **GET e DELETE com corpo acima de 4 KB dão 413, mas só depois do `X-Pessoa`:** sem ele, 401 primeiro (identidade antes do corpo, como no POST). Até 4 KB o corpo é ignorado. Fácil de desfazer: sim.
+- **`/saude` com 503 traz `erro` e mantém `situacao`** (`iniciando` ou banco fora), para não quebrar quem lê `situacao`. Fácil de desfazer: sim.
+- **Campo `sala`, `inicio` ou `fim` ausente, `null` ou `""`: 422 dizendo o campo,** e não 404 de sala inexistente. O REVIEW apontou como sugestão; o CLIENTE reprovou por isso e voltou ao DEV (volta 1).
+- **Redirecionamento do mux (caminho com `//`) passa como veio** (307 do Go), sem virar JSON: não é erro. Fácil de desfazer: sim.
+- **Pendências que seguem como antes:** controles C1 na `Chave-Pedido` (dono), `dia` repetido na query, `X-Pessoa` conferido depois da query, lista sem desempate.
+- **Revisão:** QA, REVIEW e SEC responderam com o programa principal nas duas passadas; o `cliente` rodou com isolamento e aprovou na 2ª. TRIAGEM não apontou nada.
