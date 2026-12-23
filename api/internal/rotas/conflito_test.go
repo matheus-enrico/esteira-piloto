@@ -12,6 +12,7 @@ import (
 )
 
 func TestRecusaSobreposicaoNaMesmaSalaSemDizerQuemReservou(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	if codigo, r := reservarComo(t, app, "ana", "azul", "2027-03-10T09:00", "2027-03-10T10:30"); codigo != http.StatusCreated {
 		t.Fatalf("primeira: %d %+v", codigo, r)
@@ -44,6 +45,7 @@ func TestRecusaSobreposicaoNaMesmaSalaSemDizerQuemReservou(t *testing.T) {
 }
 
 func TestRecusaAQuartaReservaFuturaDaMesmaPessoaComOutraMensagem(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	for dia := 10; dia <= 12; dia++ {
 		dataDia := fmt.Sprintf("2027-03-%d", dia)
@@ -63,6 +65,7 @@ func TestRecusaAQuartaReservaFuturaDaMesmaPessoaComOutraMensagem(t *testing.T) {
 }
 
 func TestReservaJaComecadaNaoContaNoLimite(t *testing.T) {
+	t.Parallel()
 	banco := bancoteste.Novo(t)
 	antes := aplicacao(t, banco, agoraPadrao)
 	for dia := 2; dia <= 4; dia++ {
@@ -93,6 +96,7 @@ func servir(t *testing.T, b banco) *httptest.Server {
 }
 
 func TestCemPedidosSimultaneosParaOMesmoHorarioDaoUm201ENoventaENove409(t *testing.T) {
+	t.Parallel()
 	servidor := servidorDeTeste(t)
 	var pedidos []pedidoDeReserva
 	for i := range 100 {
@@ -107,6 +111,7 @@ func TestCemPedidosSimultaneosParaOMesmoHorarioDaoUm201ENoventaENove409(t *testi
 }
 
 func TestDezPedidosSimultaneosDaMesmaPessoaDaoExatamenteTres201(t *testing.T) {
+	t.Parallel()
 	servidor := servidorDeTeste(t)
 	var pedidos []pedidoDeReserva
 	for i := range 10 {
@@ -148,6 +153,7 @@ func TestTrintaRodadasDePedidosSobrepostosSorteadosSemDeadlock(t *testing.T) {
 }
 
 func TestAsReservasContinuamDepoisDeReabrirOBanco(t *testing.T) {
+	t.Parallel()
 	endereco := bancoteste.Endereco(t)
 	primeiro := bancoteste.Abrir(t, endereco)
 	if codigo, r := reservarComo(t, aplicacao(t, primeiro, agoraPadrao), "ana", "azul", "2027-03-10T09:00", "2027-03-10T10:00"); codigo != http.StatusCreated {

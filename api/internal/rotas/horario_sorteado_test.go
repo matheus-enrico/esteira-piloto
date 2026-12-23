@@ -27,6 +27,9 @@ func (h horarioSorteado) agora() time.Time { return instante(h.DiaDeAgora + "T" 
 func (h horarioSorteado) inicio() string   { return h.DiaDe + "T" + relogioDe(h.De) }
 func (h horarioSorteado) fim() string      { return h.DiaAte + "T" + relogioDe(h.Ate) }
 
+// duracao é entre os instantes, porque a madrugada da mudança de hora tem uma hora a mais ou a menos.
+func (h horarioSorteado) duracao() time.Duration { return instante(h.fim()).Sub(instante(h.inicio())) }
+
 func TestHorarioSorteadoSoEntraDentroDasRegras(t *testing.T) {
 	t.Parallel()
 	endereco := bancoteste.Endereco(t)
@@ -84,14 +87,12 @@ func sortearHorario(t *testing.T) horarioSorteado {
 // regrasDoBanco devolve as regras do SPEC que valem para qualquer reserva gravada, com o trecho da mensagem de cada uma.
 func (h horarioSorteado) regrasDoBanco() []string {
 	var quebradas []string
-	// Entre os instantes, porque a madrugada da mudança de hora tem uma hora a mais ou a menos.
-	duracao := instante(h.fim()).Sub(instante(h.inicio()))
 	for regra, quebrada := range map[string]bool{
 		"múltiplos de 15 minutos": h.De%15 != 0 || h.Ate%15 != 0,
 		"mesmo dia":               h.DiaDe != h.DiaAte,
 		"entre 07:00 e 22:00":     h.De < 7*60 || h.Ate > 22*60,
-		"pelo menos 15 minutos":   duracao < 15*time.Minute,
-		"no máximo 4 horas":       duracao > 4*time.Hour,
+		"pelo menos 15 minutos":   h.duracao() < 15*time.Minute,
+		"no máximo 4 horas":       h.duracao() > 4*time.Hour,
 	} {
 		if quebrada {
 			quebradas = append(quebradas, regra)
@@ -139,7 +140,7 @@ func conferirNoBanco(t *testing.T, direto *sql.DB, h horarioSorteado) {
 		t.Fatalf("%s: entrou (erro %v)", caso, err)
 	}
 	// 22000: a própria faixa recusa o fim antes do início, e nenhum CHECK chega a rodar.
-	aoContrario := pg.Code == "22000" && h.fim() < h.inicio()
+	aoContrario := pg.Code == "22000" && h.duracao() < 0
 	if !aoContrario && (pg.Code != "23514" || !slices.Contains(h.checksQuebrados(limites), pg.ConstraintName)) {
 		t.Fatalf("%s: recusado por %s %s, esperava um CHECK destes: %q", caso, pg.Code, pg.ConstraintName, h.checksQuebrados(limites))
 	}
@@ -157,7 +158,7 @@ func (h horarioSorteado) checksQuebrados(limites string) []string {
 			checks = append(checks, "reservas_horario")
 		}
 	}
-	if limites != "[)" || h.inicio() == h.fim() {
+	if limites != "[)" || h.duracao() == 0 {
 		checks = append(checks, "reservas_periodo_meio_aberto")
 	}
 	return checks

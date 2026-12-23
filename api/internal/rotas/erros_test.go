@@ -13,6 +13,7 @@ import (
 )
 
 func TestRotaQueNaoExisteDa404EmJSON(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	casos := []struct{ metodo, caminho string }{
 		{http.MethodGet, "/nada"},
@@ -36,6 +37,7 @@ func TestRotaQueNaoExisteDa404EmJSON(t *testing.T) {
 }
 
 func TestMetodoQueNaoExisteDa405EmJSONComAllow(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	casos := []struct{ metodo, caminho, allow string }{
 		{http.MethodPut, "/reservas", "GET, HEAD, POST"},
@@ -62,6 +64,7 @@ func TestMetodoQueNaoExisteDa405EmJSONComAllow(t *testing.T) {
 }
 
 func TestCorpoAcimaDe4KBEmGETEDELETEDa413EmJSON(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	noLimite := strings.Repeat(" ", 4096)
 	acimaPorUm := strings.Repeat(" ", 4097)
@@ -106,6 +109,7 @@ func TestCorpoAcimaDe4KBEmGETEDELETEDa413EmJSON(t *testing.T) {
 }
 
 func TestCorpoJSONInvalidoOuTipoErradoDa422EmJSON(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	pessoa := map[string]string{"X-Pessoa": "ana"}
 	corpos := map[string]string{
@@ -135,6 +139,7 @@ func TestCorpoJSONInvalidoOuTipoErradoDa422EmJSON(t *testing.T) {
 }
 
 func TestErroDeLeituraDoCorpoDa400EmJSON(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	for _, c := range []struct{ metodo, caminho string }{
 		{http.MethodGet, "/reservas"},
@@ -157,6 +162,7 @@ func TestErroDeLeituraDoCorpoDa400EmJSON(t *testing.T) {
 }
 
 func TestTextoInvalidoEmQualquerRotaNuncaDa500(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	pedido := `{"sala":"azul","inicio":"2027-03-10T09:00","fim":"2027-03-10T10:00"}`
 	uuid := "2c1b3f2e-0000-4000-8000-000000000000"
@@ -227,6 +233,7 @@ func chamar(t *testing.T, app http.Handler, metodo, caminho, corpo string, cabec
 func corpoDe(r *httptest.ResponseRecorder) string { return strings.TrimSpace(r.Body.String()) }
 
 func TestCaminhoComBarraDobradaContinuaRedirecionando(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	casos := []struct{ caminho, destino string }{
 		{"/salas//azul/livres", "/salas/azul/livres"},
@@ -245,6 +252,7 @@ func TestCaminhoComBarraDobradaContinuaRedirecionando(t *testing.T) {
 }
 
 func TestCampoNuloAusenteOuVazioDa422DizendoOQueFalta(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	pessoa := map[string]string{"X-Pessoa": "ana"}
 	const (

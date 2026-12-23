@@ -51,6 +51,7 @@ func TestErroNaoPrevistoDoBancoDa500SemSQLNemPessoaNoCorpoENoLog(t *testing.T) {
 }
 
 func TestBancoSemResponderDa503(t *testing.T) {
+	t.Parallel()
 	banco := bancoteste.Novo(t)
 	app := aplicacao(t, banco, agoraPadrao)
 	_ = banco.Close()
@@ -64,6 +65,7 @@ func TestBancoSemResponderDa503(t *testing.T) {
 }
 
 func TestRecusaCorpoInvalidoOuGrande(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	prefixo := `{"sala":"azul","inicio":"2027-03-10T09:00","fim":"2027-03-10T10:00"`
 	sufixo := `}`
@@ -97,6 +99,7 @@ func TestRecusaCorpoInvalidoOuGrande(t *testing.T) {
 }
 
 func TestSemPessoaDa401AntesDeOlharOCorpo(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	for nome, corpo := range map[string]string{"inválido": "sala=azul", "acima de 4 KB": strings.Repeat(" ", 5000)} {
 		t.Run(nome, func(t *testing.T) {
@@ -170,6 +173,7 @@ func mudo(t *testing.T) string {
 }
 
 func TestDoisCabecalhosXPessoaDao401(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	pedido := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/reservas",
 		strings.NewReader(`{"sala":"azul","inicio":"2027-03-10T09:00","fim":"2027-03-10T10:00"}`))
@@ -185,6 +189,7 @@ func TestDoisCabecalhosXPessoaDao401(t *testing.T) {
 }
 
 func TestSaudeNaoExigeXPessoa(t *testing.T) {
+	t.Parallel()
 	codigo, corpo := pedir(t, aplicacao(t, bancoteste.Novo(t), agoraPadrao), http.MethodGet, "/saude", "", map[string]string{})
 
 	if codigo != http.StatusOK {
