@@ -243,3 +243,43 @@ func TestCaminhoComBarraDobradaContinuaRedirecionando(t *testing.T) {
 		})
 	}
 }
+
+func TestCampoNuloAusenteOuVazioDa422DizendoOQueFalta(t *testing.T) {
+	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
+	pessoa := map[string]string{"X-Pessoa": "ana"}
+	const (
+		faltaSala   = `{"erro":"falta o campo \"sala\": informe o nome da sala em texto"}`
+		faltaInicio = `{"erro":"falta o campo \"inicio\": informe no formato AAAA-MM-DDTHH:MM"}`
+		faltaFim    = `{"erro":"falta o campo \"fim\": informe no formato AAAA-MM-DDTHH:MM"}`
+	)
+	casos := []struct{ nome, corpo, esperado string }{
+		{"sala nula", `{"sala":null,"inicio":"2027-02-23T09:00","fim":"2027-02-23T10:00"}`, faltaSala},
+		{"objeto vazio", `{}`, faltaSala},
+		{"sala ausente", `{"inicio":"2027-02-23T09:00","fim":"2027-02-23T10:00"}`, faltaSala},
+		{"sala vazia", `{"sala":"","inicio":"2027-02-23T09:00","fim":"2027-02-23T10:00"}`, faltaSala},
+		{"inicio nulo", `{"sala":"azul","inicio":null,"fim":"2027-02-23T10:00"}`, faltaInicio},
+		{"inicio ausente", `{"sala":"azul","fim":"2027-02-23T10:00"}`, faltaInicio},
+		{"inicio vazio", `{"sala":"azul","inicio":"","fim":"2027-02-23T10:00"}`, faltaInicio},
+		{"fim nulo", `{"sala":"azul","inicio":"2027-02-23T09:00","fim":null}`, faltaFim},
+		{"fim ausente", `{"sala":"azul","inicio":"2027-02-23T09:00"}`, faltaFim},
+		{"fim vazio", `{"sala":"azul","inicio":"2027-02-23T09:00","fim":""}`, faltaFim},
+		{"sala que não existe ainda dá 404", `{"sala":"nenhuma","inicio":"2027-03-10T09:00","fim":"2027-03-10T10:00"}`,
+			`{"erro":"sala não encontrada"}`},
+	}
+	for _, c := range casos {
+		t.Run(c.nome, func(t *testing.T) {
+			resposta := chamar(t, app, http.MethodPost, "/reservas", c.corpo, pessoa)
+
+			if resposta.Header().Get("Content-Type") != "application/json" || corpoDe(resposta) != c.esperado {
+				t.Fatalf("veio %d %q %s", resposta.Code, resposta.Header().Get("Content-Type"), corpoDe(resposta))
+			}
+			esperado := http.StatusUnprocessableEntity
+			if c.esperado == `{"erro":"sala não encontrada"}` {
+				esperado = http.StatusNotFound
+			}
+			if resposta.Code != esperado {
+				t.Fatalf("veio %d, esperava %d", resposta.Code, esperado)
+			}
+		})
+	}
+}

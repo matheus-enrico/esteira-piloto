@@ -18,7 +18,8 @@ func (c casca) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		c.mux.ServeHTTP(w, r)
 		return
 	}
-	// Sem padrão, o mux só responde 404 ou 405; o 405 traz no Allow os métodos que a rota aceita.
+	// Sem padrão, o mux responde 404, 405 ou um redirecionamento (caminho a limpar, como "//"); só os dois
+	// primeiros viram JSON, e o 405 traz no Allow os métodos que a rota aceita. O resto passa como veio.
 	gravado := &gravador{cabecalho: http.Header{}}
 	h.ServeHTTP(gravado, r)
 	switch gravado.codigo {

@@ -147,6 +147,10 @@ func lerPedido(pessoa string, p Pedido) (Reserva, error) {
 			return Reserva{}, err
 		}
 	}
+	// Campo ausente, null ou vazio chega como "": é pedido incompleto (422), não sala inexistente (404).
+	if p.Sala == "" {
+		return Reserva{}, ErrValidacao{Regra: `falta o campo "sala": informe o nome da sala em texto`}
+	}
 	if !formatoSala.MatchString(p.Sala) {
 		return Reserva{}, ErrNaoEncontrada
 	}
