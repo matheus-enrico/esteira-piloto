@@ -77,6 +77,8 @@ cliente recebe `conn closed` e a reserva foi gravada): 503, e o retry com a chav
 índice do `EXCLUDE`); `negocio` subtrai da janela 07–22. Sala inexistente → 404. Cancelar e livres não pegam trava.
 
 ## O que nunca pode acontecer
+A lista que vale, com a prova de cada regra, está em `nunca.txt`; a tabela explica o porquê.
+
 | Regra | Conferência |
 |---|---|
 | Duas reservas sobrepostas na mesma sala | `EXCLUDE` gist; teste de 100 pedidos simultâneos pela rota, com o banco de `dados.Abrir` → 1×201, 99×409, nenhum 5xx |
