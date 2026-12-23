@@ -69,3 +69,10 @@ Dúvida: o SPEC não diz. Escolha: a chave continua valendo e devolve 201 com a 
 - **Redirecionamento do mux (caminho com `//`) passa como veio** (307 do Go), sem virar JSON: não é erro. Fácil de desfazer: sim.
 - **Pendências que seguem como antes:** controles C1 na `Chave-Pedido` (dono), `dia` repetido na query, `X-Pessoa` conferido depois da query, lista sem desempate.
 - **Revisão:** QA, REVIEW e SEC responderam com o programa principal nas duas passadas; o `cliente` rodou com isolamento e aprovou na 2ª. TRIAGEM não apontou nada.
+
+### O que nunca pode acontecer (#55)
+- **A issue nasceu na entrega:** `scripts/versao.sh entregar` exige `nunca.txt`, que não existia quando a arquitetura foi feita. O ARQUITETO o escreveu a partir da arquitetura aprovada; o CRITICO não foi chamado, porque nenhuma decisão de arquitetura mudou. Fácil de desfazer: sim.
+- **CLIENTE não chamado:** só entraram provas; ele experimenta o produto inteiro na entrega.
+- **50 mil reservas continuam só no teste Go;** o `desempenho.json` mede de fora com 20 pessoas ao mesmo tempo, sem esse volume.
+- **Sugestões do REVIEW que ficaram:** baixar o maior dia sorteado em `horario_sorteado_test.go` e acertar o "hoje" sorteado de madrugada em `sequencias_sorteadas_test.go`. Não mudam o resultado dos testes.
+- **Pendência, para o dono:** o ARQUITETO apontou que HTTP malformado (controle no `X-Pessoa`, `/%zz` no caminho) recebe do próprio Go um 400 em texto puro, antes de chegar ao nosso código, e o SPEC 6 pede todo erro em JSON. Alternativa: um proxy na frente ou trocar a leitura do HTTP, caro para um pedido que nenhum cliente comum faz.

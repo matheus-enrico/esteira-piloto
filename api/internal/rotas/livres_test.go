@@ -15,6 +15,7 @@ func livresComo(t *testing.T, app http.Handler, pessoa, caminho string) (int, st
 }
 
 func TestDiaSemReservaTemUmIntervaloSoDas7As22ComOFusoDeNovaYork(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	casos := []struct{ nome, dia, esperado string }{
 		{"inverno", "2027-03-10", `[{"inicio":"2027-03-10T07:00:00-05:00","fim":"2027-03-10T22:00:00-05:00"}]`},
@@ -32,6 +33,7 @@ func TestDiaSemReservaTemUmIntervaloSoDas7As22ComOFusoDeNovaYork(t *testing.T) {
 }
 
 func TestComReservasDevolveOsLivresEmOrdemSemIntervaloVazioEntreReservasEncostadas(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	for _, p := range []struct{ pessoa, inicio, fim string }{
 		{"ana", "2027-03-10T13:00", "2027-03-10T14:00"},
@@ -59,6 +61,7 @@ func TestComReservasDevolveOsLivresEmOrdemSemIntervaloVazioEntreReservasEncostad
 }
 
 func TestDepoisDeCancelarOHorarioVoltaAAparecerLivre(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	diaTodo := `[{"inicio":"2027-03-10T07:00:00-05:00","fim":"2027-03-10T22:00:00-05:00"}]`
 	codigo, r := reservarComo(t, app, "ana", "azul", "2027-03-10T09:00", "2027-03-10T10:00")
@@ -79,6 +82,7 @@ func TestDepoisDeCancelarOHorarioVoltaAAparecerLivre(t *testing.T) {
 }
 
 func TestSalaQueNaoExisteDa404EDiaForaDoFormatoDa422SemNenhum500(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	salaNaoEncontrada := `{"erro":"sala não encontrada"}`
 	diaInvalido := `{"erro":"dia deve estar no formato AAAA-MM-DD"}`
@@ -113,6 +117,7 @@ func TestSalaQueNaoExisteDa404EDiaForaDoFormatoDa422SemNenhum500(t *testing.T) {
 }
 
 func TestLivresSemXPessoaValidoDa401(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	for _, pessoa := range []string{"", "Ana", "ana\xff"} {
 		codigo, _ := livresComo(t, app, pessoa, "/salas/azul/livres?dia=2027-03-10")
@@ -123,6 +128,7 @@ func TestLivresSemXPessoaValidoDa401(t *testing.T) {
 }
 
 func TestARespostaDosLivresSoTrazIntervalosSemPessoaNemQuemReservou(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	if codigo, r := reservarComo(t, app, "ana-secreta", "azul", "2027-03-10T09:00", "2027-03-10T10:00"); codigo != http.StatusCreated {
 		t.Fatalf("reservar: %d %+v", codigo, r)

@@ -30,7 +30,7 @@ type Intermediario struct {
 
 	mu      sync.Mutex
 	modo    Modo
-	corta   []byte
+	corta   func(enviado []byte) bool // diz se é nesta mensagem que a conexão cai; nil não corta
 	abertas map[net.Conn]struct{}
 }
 
@@ -84,7 +84,24 @@ func (i *Intermediario) Mudar(modo Modo) {
 func (i *Intermediario) CortaAoVer(texto string) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	i.modo, i.corta = Encaminha, []byte(texto)
+	i.modo, i.corta = Encaminha, func(enviado []byte) bool { return bytes.Contains(enviado, []byte(texto)) }
+}
+
+// CortaNaMensagem é como CortaAoVer, mas corta na n-ésima mensagem que a aplicação mandar a partir de agora,
+// seja qual for: abrir a conexão, preparar, consultar ou o commit.
+func (i *Intermediario) CortaNaMensagem(n int) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.modo, i.corta = Encaminha, func([]byte) bool { n--; return n == 0 }
+}
+
+// Cortou diz se o corte pedido já aconteceu e desarma o que não aconteceu.
+func (i *Intermediario) Cortou() bool {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	cortou := i.corta == nil
+	i.corta = nil
+	return cortou
 }
 
 func (i *Intermediario) derrubar() {
@@ -137,25 +154,29 @@ func (i *Intermediario) encaminhar(entrada net.Conn) {
 	buf := make([]byte, 32*1024)
 	for {
 		n, err := entrada.Read(buf)
-		if n > 0 && i.mudo() {
-			n = 0
-		}
-		if n > 0 {
-			if _, errEscrita := saida.Write(buf[:n]); errEscrita != nil {
-				break
-			}
-			if i.deveCortar(buf[:n]) {
-				// O banco recebe o comando inteiro antes do fim da conexão: um COMMIT entregue é gravado,
-				// e a aplicação fica sem a resposta.
-				_ = entrada.Close()
-				break
-			}
+		if n > 0 && !i.entregar(entrada, saida, buf[:n]) {
+			break
 		}
 		if err != nil {
 			break
 		}
 	}
 	_ = saida.Close()
+}
+
+// entregar passa ao banco o que a aplicação mandou e diz se a conexão continua.
+func (i *Intermediario) entregar(entrada, saida net.Conn, enviado []byte) bool {
+	if i.mudo() {
+		return true
+	}
+	corta := i.deveCortar(enviado)
+	if corta {
+		// A volta fecha antes da entrega, para a resposta do banco não escapar. O banco ainda recebe o comando
+		// inteiro: um COMMIT entregue é gravado, e a aplicação fica sem a resposta.
+		_ = entrada.Close()
+	}
+	_, err := saida.Write(enviado)
+	return err == nil && !corta
 }
 
 func (i *Intermediario) mudo() bool {
@@ -167,7 +188,7 @@ func (i *Intermediario) mudo() bool {
 func (i *Intermediario) deveCortar(enviado []byte) bool {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	if i.corta == nil || !bytes.Contains(enviado, i.corta) {
+	if i.corta == nil || !i.corta(enviado) {
 		return false
 	}
 	i.corta = nil

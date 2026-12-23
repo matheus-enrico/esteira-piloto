@@ -116,6 +116,9 @@ func TestSobeComOBancoTravadoEPassaAReservarQuandoEleVolta(t *testing.T) {
 	if demorou := time.Since(comeco); demorou >= 3*time.Second || codigo != http.StatusServiceUnavailable {
 		t.Fatalf("veio %d %s em %s", codigo, corpo, demorou)
 	}
+	// A primeira tentativa de migrar cai aqui: quem volta é a seguinte, sozinha.
+	intermediario.Mudar(bancoteste.Recusa)
+	time.Sleep(200 * time.Millisecond)
 	intermediario.Mudar(bancoteste.Encaminha)
 	if codigo, corpo, demorou := reservarAte(t, app, 3*time.Second, pedidoAzul, map[string]string{"X-Pessoa": "ana"}); codigo != http.StatusCreated {
 		t.Fatalf("o banco voltou e veio %d %s em %s", codigo, corpo, demorou)
@@ -123,6 +126,7 @@ func TestSobeComOBancoTravadoEPassaAReservarQuandoEleVolta(t *testing.T) {
 }
 
 func TestComBancoNoArAntesDaMigracaoTerminarDa503EDepois201(t *testing.T) {
+	t.Parallel()
 	endereco := bancoteste.Endereco(t)
 	direto := conectar(t, endereco)
 	if _, err := direto.ExecContext(t.Context(), "CREATE TABLE liberado (id INT)"); err != nil {

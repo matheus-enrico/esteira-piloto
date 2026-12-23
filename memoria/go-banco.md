@@ -34,3 +34,6 @@ Migração que já está na `main` não se edita: crie outra.
 ## Testes
 - Com o banco de verdade, sem simular. `bancoteste.Novo(t)` dá a cada teste um banco só dele, já com as tabelas.
 - Banco caindo, travando ou cortando no meio: `bancoteste.NovoIntermediario(t, modo)`, com `Mudar` e `CortaAoVer`. Migração presa: `bancoteste.MigracoesComTrava(t)`.
+- Cortar em qualquer ponto da conversa com o banco: `CortaNaMensagem(n)`, e `Cortou()` diz se chegou a cortar.
+- Teste com banco próprio usa `t.Parallel()` e um banco só: há 6 vagas por pacote, e com dois um esperaria a vaga do outro. Quem mede tempo ou lê o log não é paralelo.
+- `go test` guarda o resultado: para procurar falha que aparece às vezes, `-count=3`.

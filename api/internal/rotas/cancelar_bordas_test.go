@@ -14,6 +14,7 @@ import (
 )
 
 func TestListarNoLimiteDoInicioEDepoisDoHorarioDeVerao(t *testing.T) {
+	t.Parallel()
 	banco := bancoteste.Novo(t)
 	agora := agoraPadrao
 	app := rotas.Novas(banco, negocio.NovasReservas(banco, func() time.Time { return agora }))
@@ -39,6 +40,7 @@ func TestListarNoLimiteDoInicioEDepoisDoHorarioDeVerao(t *testing.T) {
 }
 
 func TestCancelarUmSegundoAntesDoInicioDa204(t *testing.T) {
+	t.Parallel()
 	banco := bancoteste.Novo(t)
 	agora := agoraPadrao
 	app := rotas.Novas(banco, negocio.NovasReservas(banco, func() time.Time { return agora }))
@@ -56,6 +58,7 @@ func TestCancelarUmSegundoAntesDoInicioDa204(t *testing.T) {
 }
 
 func TestCancelarSimultaneoPelaDonaDaUm204EONove404(t *testing.T) {
+	t.Parallel()
 	const total = 10
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	_, r := reservarComo(t, app, "ana", "azul", "2027-03-10T09:00", "2027-03-10T10:00")
@@ -95,6 +98,7 @@ func TestCancelarSimultaneoPelaDonaDaUm204EONove404(t *testing.T) {
 }
 
 func TestCancelarComLimiteDeTresLiberaNovaReserva(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	_, r1 := reservarComo(t, app, "ana", "azul", "2027-03-10T09:00", "2027-03-10T10:00")
 	reservarComo(t, app, "ana", "azul", "2027-03-11T09:00", "2027-03-11T10:00")
@@ -117,6 +121,7 @@ func TestCancelarComLimiteDeTresLiberaNovaReserva(t *testing.T) {
 }
 
 func TestCancelarComIDEmMaiusculasEFormasAlternativas(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	_, daBia := reservarComo(t, app, "bia", "azul", "2027-03-10T09:00", "2027-03-10T10:00")
 	_, daAna := reservarComo(t, app, "ana", "verde", "2027-03-10T09:00", "2027-03-10T10:00")
@@ -143,6 +148,7 @@ func TestCancelarComIDEmMaiusculasEFormasAlternativas(t *testing.T) {
 }
 
 func TestCancelarEListarComDoisXPessoaDao401(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	_, r := reservarComo(t, app, "ana", "azul", "2027-03-10T09:00", "2027-03-10T10:00")
 	casos := []struct {
@@ -171,6 +177,7 @@ func TestCancelarEListarComDoisXPessoaDao401(t *testing.T) {
 }
 
 func TestCancelarReservaComecadaDeOutraPessoaDaOMesmo404DaInexistente(t *testing.T) {
+	t.Parallel()
 	banco := bancoteste.Novo(t)
 	agora := agoraPadrao
 	app := rotas.Novas(banco, negocio.NovasReservas(banco, func() time.Time { return agora }))

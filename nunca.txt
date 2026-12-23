@@ -1,0 +1,25 @@
+# O que nunca pode acontecer => a conferência que garante. scripts/promessas.sh diz o que falta.
+# Os testes com "Sorteado" no nome sorteiam muitos casos e mostram o caso inteiro quando falham.
+duas reservas sobrepostas na mesma sala => reservas_sem_sobreposicao, TestReservasSimultaneasSorteadasNuncaSeSobrepoem, TestCemPedidosSimultaneosParaOMesmoHorarioDaoUm201ENoventaENove409
+pessoas diferentes se travando na mesma sala até dar erro => TestTrintaRodadasDePedidosSobrepostosSorteadosSemDeadlock
+a aplicação abrir mais conexões do que o banco aceita => TestOPoolNaoPassaDeVinteConexoes
+uma pessoa com 4 reservas futuras => TestPedidosSimultaneosSorteadosNuncaPassamDeTresFuturasPorPessoa, TestDezPedidosSimultaneosDaMesmaPessoaDaoExatamenteTres201
+a mesma Chave-Pedido criar duas reservas => TestRepeticoesSimultaneasSorteadasComChaveCriamUmaReservaSo
+repetir a Chave-Pedido depois de cancelar recriar a reserva => TestSequenciasSorteadasRespondemComoOModelo, TestDepoisDeCancelarAMesmaChaveDevolveAReservaOriginalSemCriarOutra
+repetir com a Chave-Pedido um pedido já gravado cair em regra de tempo => TestSequenciasSorteadasRespondemComoOModelo, TestRetryComAChaveDepoisDoHorarioDevolveAReservaOriginal
+texto fora do formato chegar ao banco ou dar 500 => TestTextoSorteadoNuncaDa500NemChegaAoBancoForaDoFormato
+SQL montado com texto de quem pede => SQL nunca é montado com texto, TestTextoSorteadoNuncaDa500NemChegaAoBancoForaDoFormato
+erro não previsto do banco mostrar SQL ou dados => TestFalhaSorteadaDoBancoNuncaRepeteReservaNemMostraSQLOuPessoa, TestErroInternoGuardaSoCodigoERestricao
+erro ou log mostrar SQL ou o X-Pessoa inteiro => TestFalhaSorteadaDoBancoNuncaRepeteReservaNemMostraSQLOuPessoa, TestTextoSorteadoNuncaDa500NemChegaAoBancoForaDoFormato, Log não leva a pessoa nem o cabeçalho X-Pessoa, Não mande o texto do erro ao cliente
+banco sem responder virar 500 em vez de 503 => TestTraduzPelaPresencaDoSQLSTATE, TestFalhaSorteadaDoBancoNuncaRepeteReservaNemMostraSQLOuPessoa
+conexão cortada no meio dar 500 ou fazer o pedido repetido criar outra reserva => TestFalhaSorteadaDoBancoNuncaRepeteReservaNemMostraSQLOuPessoa, TestConexaoCortadaNoCommitDa503EORetryComAMesmaChaveDevolveAReservaGravada
+alguma rota consultar o banco antes de a migração terminar => TestTodaRotaDa503ComOBancoNoArAntesDaMigracaoTerminar
+banco fora do ar demorar 3 segundos ou mais para dar 503 => TestTodaRotaDa503EmMenosDe3sComOBancoTravado
+a aplicação não voltar sozinha quando o banco volta => TestBancoQueNaoRespondeDa503EmMenosDe3sEVoltaSozinhoEm3s, TestSobeComOBancoTravadoEPassaAReservarQuandoEleVolta
+reserva fora da grade ou do horário ou da duração => TestHorarioSorteadoSoEntraDentroDasRegras, reservas_grade, reservas_horario, reservas_duracao, reservas_periodo_meio_aberto
+uma pessoa ver ou cancelar a reserva de outra => TestSequenciasSorteadasRespondemComoOModelo, TestReservaAlheiaInexistenteEIdQueNaoEUUIDDaoOMesmo404, roteiro:cancelar-reserva
+alguma resposta revelar quem reservou => TestSequenciasSorteadasRespondemComoOModelo, TestARespostaDosLivresSoTrazIntervalosSemPessoaNemQuemReservou, TestRecusaSobreposicaoNaMesmaSalaSemDizerQuemReservou
+erro de rota ou de método ou de corpo sair em texto puro => TestMetodoCaminhoECorpoSorteadosDaoErroEmJSON, roteiro:erros-em-json
+corpo acima de 4 KB ser aceito => TestMetodoCaminhoECorpoSorteadosDaoErroEmJSON, TestRecusaCorpoInvalidoOuGrande, TestCorpoAcimaDe4KBEmGETEDELETEDa413EmJSON
+ver os horários livres passar de 150 ms com 20 pessoas ao mesmo tempo => desempenho:ver horários livres, TestLivresCom50MilReservasE20PessoasAoMesmoTempoResponde95PorCentoEmAte150ms
+as reservas sumirem quando a aplicação reinicia => TestAsReservasContinuamDepoisDeReabrirOBanco

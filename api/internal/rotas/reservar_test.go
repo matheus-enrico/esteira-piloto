@@ -34,6 +34,7 @@ func reservarComo(t *testing.T, app http.Handler, pessoa, sala, inicio, fim stri
 var formatoUUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 func TestReservaDevolveOsHorariosComODeslocamentoDeNovaYork(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	casos := []struct{ nome, inicio, fim, inicioVolta, fimVolta string }{
 		{"antes do horário de verão", "2027-03-10T09:00", "2027-03-10T10:30", "2027-03-10T09:00:00-05:00", "2027-03-10T10:30:00-05:00"},
@@ -56,6 +57,7 @@ func TestReservaDevolveOsHorariosComODeslocamentoDeNovaYork(t *testing.T) {
 }
 
 func TestRecusaPessoaAusenteOuForaDoFormatoCom401(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	casos := map[string]map[string]string{
 		"sem cabeçalho": {},
@@ -83,6 +85,7 @@ func TestRecusaPessoaAusenteOuForaDoFormatoCom401(t *testing.T) {
 }
 
 func TestAceitaPessoaCom40Caracteres(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 
 	codigo, r := reservarComo(t, app, "a-"+strings.Repeat("9", 38), "azul", "2027-03-10T09:00", "2027-03-10T10:00")
@@ -96,6 +99,7 @@ func TestAceitaPessoaCom40Caracteres(t *testing.T) {
 }
 
 func TestRecusaHorarioForaDasRegrasDizendoQualFalhou(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	casos := []struct{ nome, inicio, fim, mensagem string }{
 		{"fora da grade", "2027-03-10T09:10", "2027-03-10T10:00", "múltiplos de 15 minutos"},
@@ -136,6 +140,7 @@ func TestRecusaHorarioForaDasRegrasDizendoQualFalhou(t *testing.T) {
 }
 
 func TestAceitaOsLimitesDasRegrasDeHorario(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	casos := []struct{ nome, inicio, fim string }{
 		{"de 07:00, com 15 min", "2027-03-10T07:00", "2027-03-10T07:15"},
@@ -157,6 +162,7 @@ func TestAceitaOsLimitesDasRegrasDeHorario(t *testing.T) {
 }
 
 func TestRecusaSalaQueNaoExisteCom404(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	for _, sala := range []string{"roxa", "AZUL", "azul\\u0000", "sala-1", strings.Repeat("a", 20), strings.Repeat("a", 21)} {
 		t.Run(sala, func(t *testing.T) {

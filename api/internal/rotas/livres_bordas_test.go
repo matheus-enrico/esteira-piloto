@@ -11,6 +11,7 @@ import (
 )
 
 func TestLivresDiaCheioDevolveListaVaziaEReservaAs07hNaoDeixaIntervaloVazio(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	for _, p := range []struct{ pessoa, inicio, fim string }{
 		{"p1", "2027-03-10T07:00", "2027-03-10T11:00"},
@@ -45,6 +46,7 @@ func TestLivresDiaCheioDevolveListaVaziaEReservaAs07hNaoDeixaIntervaloVazio(t *t
 }
 
 func TestLivresNaVoltaDoHorarioDeVeraoEBissexto(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	casos := []struct {
 		nome, dia string
@@ -66,6 +68,7 @@ func TestLivresNaVoltaDoHorarioDeVeraoEBissexto(t *testing.T) {
 }
 
 func TestLivresBordasDeDiaESalaSemNenhum500(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	salaNaoEncontrada := `{"erro":"sala não encontrada"}`
 	diaInvalido := `{"erro":"dia deve estar no formato AAAA-MM-DD"}`
@@ -95,6 +98,7 @@ func TestLivresBordasDeDiaESalaSemNenhum500(t *testing.T) {
 }
 
 func TestLivresComDoisXPessoaDa401(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	for nome, pessoas := range map[string][]string{
 		"iguais":     {"ana", "ana"},
@@ -142,6 +146,7 @@ func TestLivresAntesDaMigracaoEComBancoForaDa503SemVazarDados(t *testing.T) {
 }
 
 func TestLivresCancelaEReabreExatamenteOsIntervalos(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	codigo, r := reservarComo(t, app, "ana", "azul", "2027-03-10T09:00", "2027-03-10T10:00")
 	if codigo != http.StatusCreated {

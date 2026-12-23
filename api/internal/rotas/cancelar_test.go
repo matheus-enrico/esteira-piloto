@@ -34,6 +34,7 @@ func inicios(lista []resposta) []string {
 }
 
 func TestListaSoAsReservasFuturasDeQuemPedeDaMaisProximaParaAMaisDistante(t *testing.T) {
+	t.Parallel()
 	banco := bancoteste.Novo(t)
 	app := aplicacao(t, banco, agoraPadrao)
 	for _, p := range []struct{ pessoa, sala, inicio, fim string }{
@@ -61,6 +62,7 @@ func TestListaSoAsReservasFuturasDeQuemPedeDaMaisProximaParaAMaisDistante(t *tes
 }
 
 func TestSemReservasAListaVemVazia(t *testing.T) {
+	t.Parallel()
 	codigo, _, texto := listarComo(t, aplicacao(t, bancoteste.Novo(t), agoraPadrao), "ana")
 
 	if codigo != http.StatusOK || texto != "[]" {
@@ -74,6 +76,7 @@ func cancelarComo(t *testing.T, app http.Handler, pessoa, id string) (int, strin
 }
 
 func TestCancelarAPropriaReservaFuturaDa204ESomeDaListaERepetirDa404(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	_, fica := reservarComo(t, app, "ana", "azul", "2027-03-11T09:00", "2027-03-11T10:00")
 	_, sai := reservarComo(t, app, "ana", "azul", "2027-03-10T09:00", "2027-03-10T10:00")
@@ -92,6 +95,7 @@ func TestCancelarAPropriaReservaFuturaDa204ESomeDaListaERepetirDa404(t *testing.
 }
 
 func TestReservaAlheiaInexistenteEIdQueNaoEUUIDDaoOMesmo404(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	_, daBia := reservarComo(t, app, "bia", "azul", "2027-03-10T09:00", "2027-03-10T10:00")
 	codigoBase, corpoBase := cancelarComo(t, app, "ana", daBia.ID)
@@ -120,6 +124,7 @@ func TestReservaAlheiaInexistenteEIdQueNaoEUUIDDaoOMesmo404(t *testing.T) {
 }
 
 func TestReservaQueJaComecouNaoSeCancelaCom409(t *testing.T) {
+	t.Parallel()
 	banco := bancoteste.Novo(t)
 	agora := agoraPadrao
 	// O relógio avança no mesmo banco, como no servidor de verdade.
@@ -154,6 +159,7 @@ func TestReservaQueJaComecouNaoSeCancelaCom409(t *testing.T) {
 }
 
 func TestDepoisDeCancelarOHorarioPodeSerReservadoDeNovo(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	_, r := reservarComo(t, app, "ana", "azul", "2027-03-10T09:00", "2027-03-10T10:00")
 	if codigo, r := reservarComo(t, app, "bia", "azul", "2027-03-10T09:00", "2027-03-10T10:00"); codigo != http.StatusConflict {
@@ -171,6 +177,7 @@ func TestDepoisDeCancelarOHorarioPodeSerReservadoDeNovo(t *testing.T) {
 }
 
 func TestSemXPessoaValidoListarECancelarDao401(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	_, r := reservarComo(t, app, "ana", "azul", "2027-03-10T09:00", "2027-03-10T10:00")
 	pessoas := map[string]map[string]string{

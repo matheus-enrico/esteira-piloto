@@ -13,6 +13,7 @@ import (
 )
 
 func TestRespondeQueEstaNoArComOBancoLigado(t *testing.T) {
+	t.Parallel()
 	codigo, corpo := pedir(t, aplicacao(t, bancoteste.Novo(t), agoraPadrao), http.MethodGet, "/saude", "", nil)
 
 	if codigo != http.StatusOK || corpo != `{"situacao":"ok"}` {
@@ -21,6 +22,7 @@ func TestRespondeQueEstaNoArComOBancoLigado(t *testing.T) {
 }
 
 func TestAvisaQuandoOBancoCai(t *testing.T) {
+	t.Parallel()
 	banco := bancoteste.Novo(t)
 	_ = banco.Close()
 

@@ -1,0 +1,4 @@
+[
+  {"nome": "ver horários livres", "parte": "api", "caminho": "/salas/azul/livres?dia=2027-03-10",
+   "antes": "roteiros/_pessoa.sh", "contem": "\"inicio\"", "simultaneos": 20, "pedidos": 1000, "p95_ms": 150}
+]

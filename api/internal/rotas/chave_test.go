@@ -2,12 +2,11 @@ package rotas_test
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -32,6 +31,7 @@ func reservarComChave(t *testing.T, app http.Handler, pessoa, chave, corpo strin
 }
 
 func TestRepetirOPedidoComAMesmaChaveDevolveAMesmaReserva(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	codigo, primeira, textoPrimeira := reservarComChave(t, app, "ana", "k1", corpoChave)
 	if codigo != http.StatusCreated {
@@ -54,65 +54,19 @@ func TestRepetirOPedidoComAMesmaChaveDevolveAMesmaReserva(t *testing.T) {
 	}
 }
 
-func dispararComCorpo(t *testing.T, servidor *httptest.Server, pedidos []func() (*http.Request, error)) (map[int]int, []string) {
-	t.Helper()
-	codigos := map[int]int{}
-	corpos := make([]string, len(pedidos))
-	var mu sync.Mutex
-	var largada, fim sync.WaitGroup
-	largada.Add(1)
-	for i, montar := range pedidos {
-		fim.Go(func() {
-			pedido, err := montar()
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			largada.Wait()
-			resp, err := servidor.Client().Do(pedido)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			defer func() { _ = resp.Body.Close() }()
-			b, err := io.ReadAll(resp.Body)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			mu.Lock()
-			codigos[resp.StatusCode]++
-			corpos[i] = strings.TrimSpace(string(b))
-			mu.Unlock()
-		})
-	}
-	largada.Done()
-	fim.Wait()
-	return codigos, corpos
-}
-
 func TestVinteRepeticoesSimultaneasComAMesmaChaveCriamUmaReservaSo(t *testing.T) {
+	t.Parallel()
 	servidor := servidorDeTeste(t)
-	var pedidos []func() (*http.Request, error)
-	for range 20 {
-		pedidos = append(pedidos, func() (*http.Request, error) {
-			pedido, err := http.NewRequestWithContext(t.Context(), http.MethodPost, servidor.URL+"/reservas", strings.NewReader(corpoChave))
-			if err == nil {
-				pedido.Header.Set("X-Pessoa", "ana")
-				pedido.Header.Set("Chave-Pedido", "k1")
-			}
-			return pedido, err
-		})
-	}
+	pedido := pedidoDeReserva{Pessoa: "ana", Chave: "k1", trecho: trecho{"azul", "2027-03-10T09:00", "2027-03-10T10:30"}}
 
-	codigos, corpos := dispararComCorpo(t, servidor, pedidos)
+	retornos := dispararReservas(t, servidor, slices.Repeat([]pedidoDeReserva{pedido}, 20))
 
-	if codigos[http.StatusCreated] != 20 {
+	if codigos := contarCodigos(retornos); codigos[http.StatusCreated] != 20 {
 		t.Fatalf("veio %v, esperava 20×201", codigos)
 	}
-	for i := 1; i < len(corpos); i++ {
-		if corpos[i] != corpos[0] {
-			t.Fatalf("resposta %d difere da 0: %s vs %s", i, corpos[i], corpos[0])
+	for i, r := range retornos {
+		if r.Corpo != retornos[0].Corpo {
+			t.Fatalf("resposta %d difere da 0: %s vs %s", i, r.Corpo, retornos[0].Corpo)
 		}
 	}
 	// Uma reserva só: o mesmo horário, sem chave, colide; e ana ainda pode fazer mais duas.
@@ -127,6 +81,7 @@ func TestVinteRepeticoesSimultaneasComAMesmaChaveCriamUmaReservaSo(t *testing.T)
 }
 
 func TestMesmaChaveComOutroConteudoDa422(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	if codigo, _, texto := reservarComChave(t, app, "ana", "k1", corpoChave); codigo != http.StatusCreated {
 		t.Fatalf("primeira: %d %s", codigo, texto)
@@ -151,6 +106,7 @@ func TestMesmaChaveComOutroConteudoDa422(t *testing.T) {
 }
 
 func TestOMesmoPedidoEscritoDeOutroJeitoEOMesmoConteudo(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	_, primeira, texto := reservarComChave(t, app, "ana", "k1", corpoChave)
 
@@ -163,6 +119,7 @@ func TestOMesmoPedidoEscritoDeOutroJeitoEOMesmoConteudo(t *testing.T) {
 }
 
 func TestAMesmaChaveUsadaPorOutraPessoaCriaAReservaDela(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	_, daAna, _ := reservarComChave(t, app, "ana", "k1", corpoChave)
 
@@ -192,6 +149,7 @@ var chavesInvalidas = map[string]string{
 }
 
 func TestChaveForaDoFormatoDa422(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	for nome, chave := range chavesInvalidas {
 		t.Run(nome, func(t *testing.T) {
@@ -206,6 +164,7 @@ func TestChaveForaDoFormatoDa422(t *testing.T) {
 
 // Com o banco fechado, chegar a ele daria 503: o 422 mostra que a chave foi recusada antes.
 func TestChaveForaDoFormatoNaoChegaAoBanco(t *testing.T) {
+	t.Parallel()
 	banco := bancoteste.Novo(t)
 	_ = banco.Close()
 	app := aplicacao(t, banco, agoraPadrao)
@@ -219,6 +178,7 @@ func TestChaveForaDoFormatoNaoChegaAoBanco(t *testing.T) {
 }
 
 func TestAceitaChaveDe64Caracteres(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	for i, chave := range []string{strings.Repeat("a", 64), strings.Repeat("é", 64), strings.Repeat("r", 63) + " ", "k"} {
 		corpo := `{"sala":"azul","inicio":"2027-03-1` + strconv.Itoa(i) + `T09:00","fim":"2027-03-1` + strconv.Itoa(i) + `T10:00"}`
@@ -237,6 +197,7 @@ func TestAceitaChaveDe64Caracteres(t *testing.T) {
 }
 
 func TestDoisCabecalhosChavePedidoDao422(t *testing.T) {
+	t.Parallel()
 	banco := bancoteste.Novo(t)
 	app := aplicacao(t, banco, agoraPadrao)
 	for nome, chaves := range map[string][]string{"iguais": {"k1", "k1"}, "diferentes": {"k1", "k2"}} {
@@ -263,6 +224,7 @@ func TestDoisCabecalhosChavePedidoDao422(t *testing.T) {
 }
 
 func TestRetryComAChaveDepoisDoHorarioDevolveAReservaOriginal(t *testing.T) {
+	t.Parallel()
 	banco := bancoteste.Novo(t)
 	var agora atomic.Pointer[time.Time]
 	// 1º de março de 2027, 08:59 em Nova York.
@@ -297,6 +259,7 @@ func cancelarComChave(t *testing.T, app http.Handler) (resposta, string) {
 }
 
 func TestDepoisDeCancelarAMesmaChaveDevolveAReservaOriginalSemCriarOutra(t *testing.T) {
+	t.Parallel()
 	endereco := bancoteste.Endereco(t)
 	app := aplicacao(t, bancoteste.Abrir(t, endereco), agoraPadrao)
 	original, texto := cancelarComChave(t, app)
@@ -319,6 +282,7 @@ func TestDepoisDeCancelarAMesmaChaveDevolveAReservaOriginalSemCriarOutra(t *test
 }
 
 func TestDepoisDeCancelarAChaveValeMesmoComOHorarioOcupadoEOutroConteudoDa422(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	_, texto := cancelarComChave(t, app)
 	if codigo, r := reservarComo(t, app, "bia", "azul", "2027-03-10T09:00", "2027-03-10T10:30"); codigo != http.StatusCreated {
@@ -336,6 +300,7 @@ func TestDepoisDeCancelarAChaveValeMesmoComOHorarioOcupadoEOutroConteudoDa422(t 
 }
 
 func TestRetryComLimiteDeReservasAtingidoDevolveAReservaOriginal(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	codigo, original, texto := reservarComChave(t, app, "ana", "k1", corpoChave)
 	if codigo != http.StatusCreated {
@@ -355,6 +320,7 @@ func TestRetryComLimiteDeReservasAtingidoDevolveAReservaOriginal(t *testing.T) {
 }
 
 func TestPedidoRecusadoNaoQueimaAChave(t *testing.T) {
+	t.Parallel()
 	app := aplicacao(t, bancoteste.Novo(t), agoraPadrao)
 	if codigo, r := reservarComo(t, app, "bia", "azul", "2027-03-10T09:00", "2027-03-10T10:30"); codigo != http.StatusCreated {
 		t.Fatalf("bia: %d %+v", codigo, r)
