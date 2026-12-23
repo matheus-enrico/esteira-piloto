@@ -2,12 +2,11 @@ package rotas_test
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -54,65 +53,18 @@ func TestRepetirOPedidoComAMesmaChaveDevolveAMesmaReserva(t *testing.T) {
 	}
 }
 
-func dispararComCorpo(t *testing.T, servidor *httptest.Server, pedidos []func() (*http.Request, error)) (map[int]int, []string) {
-	t.Helper()
-	codigos := map[int]int{}
-	corpos := make([]string, len(pedidos))
-	var mu sync.Mutex
-	var largada, fim sync.WaitGroup
-	largada.Add(1)
-	for i, montar := range pedidos {
-		fim.Go(func() {
-			pedido, err := montar()
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			largada.Wait()
-			resp, err := servidor.Client().Do(pedido)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			defer func() { _ = resp.Body.Close() }()
-			b, err := io.ReadAll(resp.Body)
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			mu.Lock()
-			codigos[resp.StatusCode]++
-			corpos[i] = strings.TrimSpace(string(b))
-			mu.Unlock()
-		})
-	}
-	largada.Done()
-	fim.Wait()
-	return codigos, corpos
-}
-
 func TestVinteRepeticoesSimultaneasComAMesmaChaveCriamUmaReservaSo(t *testing.T) {
 	servidor := servidorDeTeste(t)
-	var pedidos []func() (*http.Request, error)
-	for range 20 {
-		pedidos = append(pedidos, func() (*http.Request, error) {
-			pedido, err := http.NewRequestWithContext(t.Context(), http.MethodPost, servidor.URL+"/reservas", strings.NewReader(corpoChave))
-			if err == nil {
-				pedido.Header.Set("X-Pessoa", "ana")
-				pedido.Header.Set("Chave-Pedido", "k1")
-			}
-			return pedido, err
-		})
-	}
+	pedido := pedidoDeReserva{Pessoa: "ana", Chave: "k1", trecho: trecho{"azul", "2027-03-10T09:00", "2027-03-10T10:30"}}
 
-	codigos, corpos := dispararComCorpo(t, servidor, pedidos)
+	retornos := dispararReservas(t, servidor, slices.Repeat([]pedidoDeReserva{pedido}, 20))
 
-	if codigos[http.StatusCreated] != 20 {
+	if codigos := contarCodigos(retornos); codigos[http.StatusCreated] != 20 {
 		t.Fatalf("veio %v, esperava 20×201", codigos)
 	}
-	for i := 1; i < len(corpos); i++ {
-		if corpos[i] != corpos[0] {
-			t.Fatalf("resposta %d difere da 0: %s vs %s", i, corpos[i], corpos[0])
+	for i, r := range retornos {
+		if r.Corpo != retornos[0].Corpo {
+			t.Fatalf("resposta %d difere da 0: %s vs %s", i, r.Corpo, retornos[0].Corpo)
 		}
 	}
 	// Uma reserva só: o mesmo horário, sem chave, colide; e ana ainda pode fazer mais duas.
