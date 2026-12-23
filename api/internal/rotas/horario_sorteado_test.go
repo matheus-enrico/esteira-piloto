@@ -66,11 +66,11 @@ func sortearHorario(t *testing.T) horarioSorteado {
 	// Perto das mudanças de hora, de viradas de mês e de ano, e um dia qualquer. comFuso vale até março de 2028.
 	hoje := umDe(t, "2027-03-13", "2027-03-14", "2027-11-06", "2027-11-07", "2027-01-31", "2027-02-28", "2027-04-30", "2027-10-02",
 		somarDias("2027-01-01", sortear(t, 330)))
-	h := horarioSorteado{DiaDeAgora: hoje, Agora: sortear(t, 24*60)}
+	h := horarioSorteado{DiaDeAgora: hoje, Agora: umDe(t, sortear(t, 24*60), 15*entre(t, 28, 87))}
 	h.DiaDe = somarDias(hoje, umDe(t, -1, 0, 0, 0, 1, 7, 8, 9, 30, 88, 89, 90, 90, 91, entre(t, 1, 90), entre(t, 1, 90)))
 	h.De = umDe(t, 0, 6*60+45, 7*60, 7*60, 18*60, 21*60+45, 22*60, 15*sortear(t, 96), 15*entre(t, 28, 80), 15*entre(t, 28, 80), 15*entre(t, 28, 80))
 	if sortear(t, 4) == 0 { // em volta de agora
-		h.De = min(max(h.Agora+entre(t, -2, 2), 0), 24*60-1)
+		h.DiaDe, h.De = hoje, min(max(h.Agora+umDe(t, -15, -1, 0, 0, 1, 15), 0), 24*60-1)
 	}
 	h.Ate = h.De + umDe(t, -15, 0, 15, 15, 30, 60, 4*60, 4*60, 4*60+15, 15*entre(t, 1, 16), 15*entre(t, 1, 16))
 	if sortear(t, 8) == 0 { // fora da grade
